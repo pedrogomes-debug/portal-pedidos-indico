@@ -93,7 +93,7 @@
       extra = `<p class="small">${n && n.enviadoEm ? `E-mail enviado em ${esc(brTime(n.enviadoEm))}.` : `<span class="badge critical">${ic("x", 1)}E-mail não enviado</span> ${esc((n && n.erro) || "")}`} <button class="sm" id="resend">Reenviar e-mail</button></p>`;
     } else if (pc) {
       extra = `<p class="small">${pc.identifier ? `Tarefa no Paperclip: <b>${esc(pc.url ? "" : pc.identifier)}</b>${pc.url ? `<a href="${esc(pc.url)}" target="_blank" rel="noopener">${esc(pc.identifier)}</a>` : ""} · status: ${esc(pc.status || "-")}${pc.sincronizadoEm ? ` · atualizado ${esc(brTime(pc.sincronizadoEm))}` : ""}` : `<span class="badge critical">${ic("x", 1)}Tarefa do Yoda não criada</span>`}
-        ${pc.erro ? `<br><span class="err">${ic("x")}${esc(pc.erro)}</span>` : ""} <button class="sm" id="retry" ${pc.identifier && !pc.erro ? "hidden" : ""}>Tentar de novo</button> <button class="sm" id="sync" ${pc.identifier ? "" : "hidden"}>Atualizar</button></p>`;
+        ${pc.erro ? `<br><span class="err">${ic("x")}${esc(pc.erro)}</span>` : ""}${pc.erroSync ? `<br><span class="err">${ic("x")}${esc(pc.erroSync)} O andamento mostrado pode estar desatualizado.</span>` : ""} <button class="sm" id="retry" ${pc.identifier && !pc.erro ? "hidden" : ""}>Tentar de novo</button> <button class="sm" id="sync" ${pc.identifier ? "" : "hidden"}>Atualizar</button></p>`;
     }
     return `<div class="pend ${b.atrasado ? "critical" : "ok"}"><span class="ic">${ic(b.atrasado ? "clock" : "ok")}</span><div class="bd"><b>Direcionado a ${esc(r.nome)}</b>Início ${esc(br(d.inicio))} · prazo ${esc(br(d.prazo))}${r.tipo === "yoda" ? " · o andamento vem do Paperclip" : ""}${extra}</div></div>`;
   }

@@ -10,6 +10,7 @@
  * - GET /__state mostra tudo que o portal gravou, e `calls` guarda cada chamada recebida
  *   (método, caminho, cabeçalho Authorization e corpo) para os testes conferirem.
  * - POST /__set-status {id, status} muda o status de uma tarefa.
+ * - GET /api/companies/x/issues?q=texto busca tarefas pelo título (usado para não duplicar).
  * - POST /__fail {match, times} faz as próximas `times` chamadas cujo "MÉTODO caminho" contenha
  *   `match` responderem 500 (para testar "Tentar de novo").
  */
@@ -77,7 +78,11 @@ function start(port = 3199) {
       (state.attachments[m[1]] ||= []).push(att);
       return json(res, 201, att);
     }
-    if ((m = p.match(/^\/api\/companies\/[^/]+\/issues$/))) return json(res, 200, Object.values(state.issues).filter((i) => i.parentId === url.searchParams.get("parentId")));
+    if ((m = p.match(/^\/api\/companies\/[^/]+\/issues$/))) {
+      const q = url.searchParams.get("q");
+      if (q) return json(res, 200, Object.values(state.issues).filter((i) => String(i.title).includes(q)));
+      return json(res, 200, Object.values(state.issues).filter((i) => i.parentId === url.searchParams.get("parentId")));
+    }
     if ((m = p.match(/^\/api\/issues\/([0-9a-f-]{36})$/))) return state.issues[m[1]] ? json(res, 200, state.issues[m[1]]) : json(res, 404, { error: "no" });
     if ((m = p.match(/^\/api\/issues\/([0-9a-f-]{36})\/comments$/))) {
       state.comments[m[1]] ||= [];
