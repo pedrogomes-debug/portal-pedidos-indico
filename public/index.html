@@ -1,0 +1,797 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indico · Portal de Pedidos</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23051e34'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23ff1234' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body class="is-login">
+<div class="shell">
+  <header class="topbar">
+    <a class="logo on-light" href="#/novo" aria-label="Indico Pedidos"><span class="word">indico</span><span class="suffix">Pedidos</span></a>
+    <button class="icon-btn" id="menu-open" type="button" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false"><svg class="i" style="width:20px;height:20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  </header>
+  <div class="backdrop" id="backdrop"></div>
+
+  <aside class="sidebar" id="sidebar" aria-label="Menu principal">
+    <div class="sidebar-inner">
+      <div class="sidebar-head">
+        <a class="logo" href="#/novo" aria-label="Indico Pedidos"><span class="word">indico</span><span class="suffix">Pedidos</span></a>
+        <button class="icon-btn sidebar-close" id="menu-close" type="button" aria-label="Fechar menu"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+      <nav class="nav" id="nav" aria-label="Seções">
+        <p class="nav-label">Pedidos</p>
+        <a href="#/novo" data-view="new"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Novo pedido</a>
+        <a href="#/pedidos" data-view="mine"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Meus pedidos<span class="count hidden" id="count"></span></a>
+        <div class="nav-foot">
+          <button class="hidden" id="logout" type="button" title="Sair deste navegador"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sair</button>
+        </div>
+      </nav>
+    </div>
+  </aside>
+
+  <main class="content">
+    <div class="content-inner">
+      <div class="yoda-mascot" id="yoda-mascot" aria-hidden="true">
+        <div class="ym-head" id="ym-head">
+          <svg viewBox="0 0 474 324" preserveAspectRatio="none">
+            <g class="ym-eye" id="ym-eye-l" transform="translate(174 129)"><ellipse rx="17" ry="7.5" fill="#d9a98f"/><circle class="ym-pupil" r="5.2" fill="#2a1710"/><circle class="ym-glint" cx="-1.5" cy="-2" r="1.4" fill="#fff"/><path class="ym-lid" d="M-18 0 Q0 -16 18 0 L18 -9 L-18 -9Z" fill="#1d3b22"/></g>
+            <g class="ym-eye" id="ym-eye-r" transform="translate(259 125)"><ellipse rx="17" ry="7.5" fill="#d9a98f"/><circle class="ym-pupil" r="5.2" fill="#2a1710"/><circle class="ym-glint" cx="-1.5" cy="-2" r="1.4" fill="#fff"/><path class="ym-lid" d="M-18 0 Q0 -16 18 0 L18 -9 L-18 -9Z" fill="#1d3b22"/></g>
+          </svg>
+        </div>
+      </div>
+      <!-- Access gate -->
+      <section id="view-login" class="login hidden">
+        <div class="logo on-light"><span class="word">indico</span><span class="suffix">Pedidos</span></div>
+        <h1>Bem-vindo ao Portal de Pedidos</h1>
+        <p class="sub">Peça tarefas ao Yoda e acompanhe as respostas, sem precisar de conta no Paperclip.</p>
+        <form id="login-form" class="card">
+          <label for="code" style="margin-top:0">Código de acesso</label>
+          <input id="code" type="password" autocomplete="current-password" placeholder="Digite o código da equipe" required autofocus>
+          <div class="actions" style="margin-top:18px">
+            <button class="btn primary block" type="submit"><span class="spin"></span>Entrar</button>
+          </div>
+          <div class="msg" id="login-msg" role="alert"></div>
+        </form>
+        <p class="hint">Não tem o código? Peça para quem administra o Paperclip na sua equipe.</p>
+      </section>
+
+      <!-- New request -->
+      <section id="view-new" class="hidden">
+        <div class="page-header"><div><h1>Fazer um pedido ao Yoda</h1><p>Conte o que você precisa. O Yoda organiza o trabalho e responde por aqui.</p></div></div>
+        <div class="card">
+          <div id="new-form-wrap">
+            <form id="new-form" novalidate>
+              <div class="row">
+                <div><label for="name">Seu nome</label><input id="name" maxlength="120" autocomplete="name" required placeholder="Como devemos te chamar"></div>
+                <div><label for="email">E-mail <span class="opt">(opcional)</span></label><input id="email" type="email" maxlength="200" autocomplete="email" placeholder="voce@empresa.com"></div>
+              </div>
+              <label for="title">O que você precisa?</label>
+              <input id="title" maxlength="200" required placeholder="Ex.: Relatório de vendas de novembro">
+              <label for="description">Detalhes</label>
+              <textarea id="description" maxlength="10000" required placeholder="Contexto, prazo, links e como saber que ficou pronto."></textarea>
+              <div class="field-foot"><span>Quanto mais contexto, menos idas e vindas.</span><span id="desc-count" class="tnum">0 / 10000</span></div>
+              <label for="new-files">Arquivos <span class="opt">(opcional)</span></label>
+              <div class="attach">
+                <input type="file" id="new-files" multiple accept="image/*,.pdf,.txt,.md,.csv,.json,.docx,.xlsx,.pptx,.zip">
+                <label class="pick" for="new-files"><svg class="i md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.4 11.6-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg>Anexar arquivos</label>
+                <div class="hint" id="new-files-hint"></div>
+                <ul class="picked" id="new-picked"></ul>
+              </div>
+              <label id="prio-label">Prioridade</label>
+              <div class="chips" role="radiogroup" aria-labelledby="prio-label">
+                <input type="radio" name="priority" id="p-low" value="low"><label for="p-low">Baixa<small>quando der</small></label>
+                <input type="radio" name="priority" id="p-medium" value="medium" checked><label for="p-medium">Normal<small>nos próximos dias</small></label>
+                <input type="radio" name="priority" id="p-high" value="high"><label for="p-high">Alta<small>o quanto antes</small></label>
+                <input type="radio" name="priority" id="p-critical" value="critical"><label for="p-critical">Urgente<small>está travando algo</small></label>
+              </div>
+              <div class="actions">
+                <button class="btn primary" type="submit"><span class="spin"></span>Enviar pedido</button>
+                <span class="kbd-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> para enviar</span>
+              </div>
+              <div class="msg" id="new-msg" role="alert"></div>
+            </form>
+          </div>
+          <div id="new-success" class="success hidden" aria-live="polite">
+            <div class="check"><svg class="i lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div>
+            <h2 style="font-size:18px">Pedido enviado!</h2>
+            <p class="sub">Seu pedido <span class="pill-id" id="s-id"></span> chegou ao Yoda.<br>As respostas aparecem em “Meus pedidos”.</p>
+            <div class="actions">
+              <a class="btn primary" id="s-open" href="#/pedidos">Acompanhar pedido</a>
+              <button class="btn secondary" id="s-again" type="button">Fazer outro pedido</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- My requests -->
+      <section id="view-mine" class="hidden">
+        <div class="page-header">
+          <div><h1>Meus pedidos</h1><p>Pedidos enviados deste navegador.</p></div>
+          <div class="actions-end">
+            <button class="btn secondary" id="refresh-list" type="button">Atualizar</button>
+            <a class="btn primary" href="#/novo">Novo pedido</a>
+          </div>
+        </div>
+        <div id="mine-list" class="items"></div>
+      </section>
+
+      <!-- Request detail -->
+      <section id="view-detail" class="hidden">
+        <a class="link" href="#/pedidos"><svg class="i md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7M19 12H5"/></svg>Meus pedidos</a>
+        <div class="card" style="margin-top:12px">
+          <div class="detail-head" style="margin-top:0">
+            <div style="min-width:0">
+              <div class="meta"><span class="pill-id" id="d-id"></span><span id="d-date"></span><span class="prio" id="d-prio"></span></div>
+              <h1 id="d-title"></h1>
+            </div>
+            <span class="badge" id="d-status">Carregando</span>
+          </div>
+          <ol class="steps" id="d-steps" aria-label="Andamento">
+            <li data-step="0">Recebido</li><li data-step="1">Em andamento</li><li data-step="2">Em revisão</li><li data-step="3">Concluído</li>
+          </ol>
+          <div class="notice hidden" id="d-notice"></div>
+          <section class="ask hidden" id="d-ask" aria-labelledby="ask-title">
+            <h2 id="ask-title">Esperando sua resposta</h2>
+            <div id="ask-list"></div>
+          </section>
+          <section class="deliv" id="d-deliv" aria-labelledby="deliv-title">
+            <div class="deliv-head"><h2 id="deliv-title">Entregas</h2><span class="tag hidden" id="deliv-tag">Pedido concluído</span></div>
+            <div class="deliv-list" id="deliv-list"></div>
+            <div id="deliv-mine-wrap" class="hidden"><div class="deliv-sub">Arquivos que você enviou</div><div class="deliv-list" id="deliv-mine"></div></div>
+          </section>
+          <div class="thread" id="d-thread" aria-live="polite"></div>
+          <form id="reply-form" class="reply">
+            <label for="reply" style="margin-top:0">Responder ao Yoda</label>
+            <textarea id="reply" maxlength="10000" placeholder="Escreva sua resposta ou mande mais detalhes…"></textarea>
+            <div class="attach" style="margin-top:14px">
+              <input type="file" id="reply-files" multiple accept="image/*,.pdf,.txt,.md,.csv,.json,.docx,.xlsx,.pptx,.zip">
+              <label class="pick" for="reply-files"><svg class="i md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.4 11.6-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg>Anexar arquivos</label>
+              <div class="hint" id="reply-files-hint"></div>
+              <ul class="picked" id="reply-picked"></ul>
+            </div>
+            <div class="actions" style="margin-top:14px">
+              <button class="btn primary" type="submit"><span class="spin"></span>Enviar resposta</button>
+              <span class="kbd-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> para enviar</span>
+              <span class="refreshed" id="d-refreshed" style="margin-left:auto"></span>
+            </div>
+            <div class="msg" id="reply-msg" role="alert"></div>
+          </form>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<div class="toaster"><div class="toast" id="toast" role="status"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><span class="toast-msg" id="toast-msg"></span><button class="icon-btn" id="toast-close" type="button" aria-label="Fechar aviso"><svg class="i sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const store = {
+  get code() { return localStorage.getItem("portal.code") || ""; },
+  set code(v) { v ? localStorage.setItem("portal.code", v) : localStorage.removeItem("portal.code"); },
+  get name() { return localStorage.getItem("portal.name") || ""; },
+  set name(v) { localStorage.setItem("portal.name", v); },
+  get mine() { try { return JSON.parse(localStorage.getItem("portal.requests")) || []; } catch { return []; } },
+  set mine(v) { localStorage.setItem("portal.requests", JSON.stringify(v)); },
+  get draft() { try { return JSON.parse(localStorage.getItem("portal.draft")) || {}; } catch { return {}; } },
+  set draft(v) { v ? localStorage.setItem("portal.draft", JSON.stringify(v)) : localStorage.removeItem("portal.draft"); },
+};
+const PRIORITY_LABELS = { low: "Prioridade baixa", medium: "Prioridade normal", high: "Prioridade alta", critical: "Urgente" };
+const STEP = { backlog: 0, todo: 0, in_progress: 1, blocked: 1, in_review: 2, done: 3 };
+let current = null, refreshTimer = null, lastCommentCount = -1;
+
+async function api(method, path, body) {
+  const res = await fetch(path, {
+    method,
+    headers: { "Content-Type": "application/json", "X-Portal-Code": store.code },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) { store.code = ""; route(); }
+  if (!res.ok) throw new Error(data.error || "Algo deu errado. Tente de novo.");
+  return data;
+}
+
+const SVG = (d, cls = "i sm") => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
+  check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  loader: '<path d="M21 12a9 9 0 1 1-6.2-8.6"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  x: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',
+  help: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
+};
+function flash(el, kind, text) {
+  el.className = "msg " + kind;
+  el.innerHTML = SVG(kind === "err" ? ICON.alert : ICON.check, "i md"); el.append(text);
+}
+function clearFlash(el) { el.className = "msg"; el.textContent = ""; }
+function toast(text) {
+  const t = $("toast"); $("toast-msg").textContent = text; t.classList.add("show");
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("show"), 4500);
+}
+$("toast-close").onclick = () => $("toast").classList.remove("show");
+
+// Badge de status: ícone + texto (nunca só cor).
+const BADGE = {
+  backlog: ["info", ICON.clock], todo: ["info", ICON.clock], in_progress: ["warning", ICON.loader],
+  in_review: ["warning", ICON.eye], blocked: ["critical", ICON.alert], done: ["ok", ICON.check],
+  cancelled: ["", ICON.x], loading: ["", ICON.clock], unavailable: ["", ICON.help],
+};
+function setBadge(el, status, label) {
+  const [tone, icon] = BADGE[status] || ["", ICON.help];
+  el.className = "badge" + (tone ? " " + tone : "");
+  el.innerHTML = SVG(icon); el.append(label);
+}
+
+// Menu mobile (gaveta)
+function drawer(open) {
+  document.body.classList.toggle("drawer-open", open);
+  $("menu-open").setAttribute("aria-expanded", String(open));
+  if (open) { const f = () => $("menu-close").focus(); f(); requestAnimationFrame(() => requestAnimationFrame(f)); setTimeout(f, 250); } else if (document.activeElement === $("menu-close")) $("menu-open").focus();
+}
+$("menu-open").onclick = () => drawer(true);
+$("menu-close").onclick = () => drawer(false);
+$("backdrop").onclick = () => drawer(false);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("drawer-open")) drawer(false); });
+$("sidebar").addEventListener("click", (e) => { if (e.target.closest("a")) drawer(false); });
+function busy(btn, on) { btn.disabled = on; btn.classList.toggle("loading", on); }
+function fmt(d) { return new Date(d).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }); }
+function ago(d) {
+  const s = (Date.now() - new Date(d)) / 1000;
+  if (s < 60) return "agora";
+  if (s < 3600) return `há ${Math.floor(s / 60)} min`;
+  if (s < 86400) return `há ${Math.floor(s / 3600)} h`;
+  if (s < 7 * 86400) return `há ${Math.floor(s / 86400)} dia${s >= 172800 ? "s" : ""}`;
+  return fmt(d);
+}
+function initials(name) {
+  return (name || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
+}
+
+// Minimal, safe markdown: everything is escaped first, only http(s) links become anchors.
+function esc(s) { return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); }
+function inline(s) {
+  return s.replace(/`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)|\*\*(.+?)\*\*|(https?:\/\/[^\s<)]+)/g, (m, code, text, href, bold, bare) => {
+    if (code) return `<code>${code}</code>`;
+    if (text) return /^https?:\/\//i.test(href) ? `<a href="${href}" target="_blank" rel="noopener noreferrer">${inline(text)}</a>` : inline(text);
+    if (bold) return `<strong>${inline(bold)}</strong>`;
+    return `<a href="${bare}" target="_blank" rel="noopener noreferrer">${bare}</a>`;
+  });
+}
+function md(src) {
+  const out = []; let para = [], list = null, code = null;
+  const flushPara = () => { if (para.length) out.push(`<p>${para.map(inline).join("<br>")}</p>`); para = []; };
+  const flushList = () => { if (list) out.push(`<${list.tag}>${list.items.map((i) => `<li>${inline(i)}</li>`).join("")}</${list.tag}>`); list = null; };
+  for (const raw of esc(src).split(/\r?\n/)) {
+    if (code) { if (/^\s*```/.test(raw)) { out.push(`<pre><code>${code.join("\n")}</code></pre>`); code = null; } else code.push(raw); continue; }
+    if (/^\s*```/.test(raw)) { flushPara(); flushList(); code = []; continue; }
+    const ul = raw.match(/^\s*[-*]\s+(.*)$/), ol = raw.match(/^\s*\d+[.)]\s+(.*)$/);
+    if (ul || ol) {
+      flushPara();
+      const tag = ul ? "ul" : "ol";
+      if (!list || list.tag !== tag) { flushList(); list = { tag, items: [] }; }
+      list.items.push((ul || ol)[1]); continue;
+    }
+    if (!raw.trim()) { flushPara(); flushList(); continue; }
+    if (/^\s*(-{3,}|\*{3,})\s*$/.test(raw)) { flushPara(); flushList(); out.push("<hr>"); continue; }
+    const h = raw.match(/^\s*#{1,6}\s+(.*)$/);
+    if (h) { flushPara(); flushList(); out.push(`<p><strong>${inline(h[1])}</strong></p>`); continue; }
+    if (list && /^\s{2,}\S/.test(raw)) { list.items[list.items.length - 1] += " " + raw.trim(); continue; }
+    flushList(); para.push(raw);
+  }
+  if (code) out.push(`<pre><code>${code.join("\n")}</code></pre>`);
+  flushPara(); flushList();
+  return out.join("");
+}
+
+// ---------- routing ----------
+
+function route() {
+  clearInterval(refreshTimer); refreshTimer = null; current = null;
+  const hash = location.hash;
+  let view = "new";
+  if (!store.code) view = "login";
+  else if (hash === "#/pedidos") view = "mine";
+  else if (hash.startsWith("#/pedido/")) view = "detail";
+
+  for (const v of ["login", "new", "mine", "detail"]) $("view-" + v).classList.toggle("hidden", v !== view);
+  document.body.classList.toggle("is-login", view === "login");
+  drawer(false);
+  $("logout").classList.toggle("hidden", view === "login");
+  document.querySelectorAll("nav a").forEach((a) => {
+    const on = a.dataset.view === view || (view === "detail" && a.dataset.view === "mine");
+    a.classList.toggle("active", on);
+    on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  });
+  updateCount();
+  window.scrollTo(0, 0);
+
+  if (view === "login") setTimeout(() => $("code").focus(), 0);
+  if (view === "mine") renderMine();
+  if (view === "detail") {
+    const id = hash.slice("#/pedido/".length);
+    const it = store.mine.find((r) => r.id === id);
+    if (!it) { location.replace("#/pedidos"); return; }
+    openDetail(it);
+  }
+}
+window.addEventListener("hashchange", route);
+
+function updateCount() {
+  const n = store.mine.length;
+  $("count").textContent = n; $("count").classList.toggle("hidden", !n);
+}
+
+$("logout").onclick = () => {
+  store.code = ""; location.hash = ""; route(); toast("Você saiu. Seus pedidos continuam salvos neste navegador.");
+};
+
+// ---------- login ----------
+
+$("login-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = e.submitter || e.target.querySelector("button"); busy(btn, true); clearFlash($("login-msg"));
+  store.code = $("code").value.trim();
+  try { await api("POST", "/api/session"); $("code").value = ""; route(); }
+  catch (err) { store.code = ""; flash($("login-msg"), "err", err.message); $("code").select(); }
+  finally { busy(btn, false); }
+};
+
+// ---------- new request ----------
+
+function priority() { return document.querySelector('input[name="priority"]:checked').value; }
+function updateDescCount() { $("desc-count").textContent = `${$("description").value.length} / 10000`; }
+function saveDraft() { store.draft = { title: $("title").value, description: $("description").value, priority: priority() }; }
+for (const id of ["title", "description"]) $(id).addEventListener("input", () => { saveDraft(); if (id === "description") updateDescCount(); });
+document.querySelectorAll('input[name="priority"]').forEach((r) => r.addEventListener("change", saveDraft));
+$("new-form").addEventListener("input", () => clearFlash($("new-msg")));
+
+$("new-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button[type="submit"]');
+  clearFlash($("new-msg"));
+  const missing = [["name", "seu nome"], ["title", "o que você precisa"], ["description", "os detalhes"]].find(([id]) => !$(id).value.trim());
+  if (missing) { flash($("new-msg"), "err", `Falta preencher ${missing[1]}.`); $(missing[0]).focus(); return; }
+  if ($("email").value && !$("email").checkValidity()) { flash($("new-msg"), "err", "Esse e-mail parece incompleto."); $("email").focus(); return; }
+  busy(btn, true);
+  try {
+    const r = await api("POST", "/api/requests", {
+      name: $("name").value, email: $("email").value, title: $("title").value,
+      description: $("description").value, priority: priority(),
+    });
+    store.name = $("name").value.trim();
+    store.mine = [{ id: r.id, identifier: r.identifier, title: r.title, token: r.token, priority: priority(), createdAt: new Date().toISOString() }, ...store.mine];
+    store.draft = null;
+    const failed = newPicker.files.length ? await uploadFiles(r.id, r.token, [...newPicker.files]) : [];
+    newPicker.clear();
+    if (failed.length) toast(`Pedido enviado, mas estes arquivos não subiram: ${failed.join("; ")}. Anexe de novo no pedido.`);
+    $("title").value = ""; $("description").value = ""; $("p-medium").checked = true; updateDescCount();
+    $("s-id").textContent = r.identifier; $("s-open").href = `#/pedido/${r.id}`;
+    $("new-form-wrap").classList.add("hidden"); $("new-success").classList.remove("hidden");
+    updateCount();
+  } catch (err) { flash($("new-msg"), "err", err.message); }
+  finally { busy(btn, false); }
+};
+
+$("s-again").onclick = () => {
+  $("new-success").classList.add("hidden"); $("new-form-wrap").classList.remove("hidden"); $("title").focus();
+};
+
+// ---------- my requests ----------
+
+function emptyState() {
+  return `<div class="empty">
+    <div class="ico"><svg class="i lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></div>
+    <b>Nenhum pedido ainda</b>Os pedidos que você enviar deste navegador aparecem aqui.<br>
+    <a class="btn primary" href="#/novo">Fazer meu primeiro pedido</a></div>`;
+}
+
+function renderMine() {
+  const list = $("mine-list"); const items = store.mine;
+  if (!items.length) { list.innerHTML = emptyState(); return; }
+  list.innerHTML = "";
+  for (const it of items) {
+    const row = document.createElement("a"); row.className = "item"; row.href = `#/pedido/${it.id}`;
+    row.innerHTML = '<div class="main"><div class="t"></div><div class="meta"></div></div><span class="badge"></span>'
+      + '<svg class="chev i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+    setBadge(row.querySelector(".badge"), "loading", "Carregando");
+    row.querySelector(".t").textContent = it.title;
+    row.querySelector(".meta").textContent = `${it.identifier} · enviado ${ago(it.createdAt)}`;
+    list.appendChild(row);
+    api("GET", `/api/requests/${it.id}?token=${encodeURIComponent(it.token)}`)
+      .then((d) => {
+        setBadge(row.querySelector(".badge"), d.status, d.statusLabel);
+        const replies = d.comments.filter((c) => !c.mine).length;
+        row.querySelector(".meta").textContent = `${it.identifier} · enviado ${ago(it.createdAt)}`
+          + (replies ? ` · ${replies} resposta${replies > 1 ? "s" : ""}` : "");
+        if (d.waitingCount) {
+          const w = document.createElement("span"); w.className = "badge warning waiting";
+          w.innerHTML = SVG(ICON.help); w.append("Esperando sua resposta");
+          row.querySelector(".t").after(w);
+        }
+      })
+      .catch(() => setBadge(row.querySelector(".badge"), "unavailable", "Indisponível"));
+  }
+}
+
+$("refresh-list").onclick = () => { renderMine(); toast("Lista atualizada"); };
+
+// ---------- detail ----------
+
+function openDetail(it) {
+  current = it; lastCommentCount = -1;
+  $("d-id").textContent = it.identifier; $("d-title").textContent = it.title;
+  $("d-date").textContent = `enviado em ${fmt(it.createdAt)}`;
+  $("d-prio").textContent = it.priority ? PRIORITY_LABELS[it.priority] : ""; $("d-prio").className = "prio " + (it.priority || "");
+  setBadge($("d-status"), "loading", "Carregando");
+  $("d-steps").querySelectorAll("li").forEach((li) => li.className = "");
+  $("d-notice").classList.add("hidden"); $("d-refreshed").textContent = "";
+  $("d-thread").innerHTML = '<div class="skel"></div><div class="skel" style="width:70%"></div>';
+  $("reply").value = ""; clearFlash($("reply-msg")); replyPicker.clear();
+  askSig = ""; $("ask-list").innerHTML = ""; $("d-ask").classList.add("hidden");
+  delivSig = ""; $("deliv-list").innerHTML = '<div class="skel"></div>'; $("deliv-mine-wrap").classList.add("hidden");
+  $("d-deliv").classList.remove("highlight"); $("deliv-tag").classList.add("hidden");
+  loadDetail();
+  refreshTimer = setInterval(() => { if (!document.hidden) loadDetail(); }, 20000);
+}
+
+function renderSteps(status) {
+  const at = STEP[status];
+  $("d-steps").classList.toggle("hidden", at === undefined);
+  $("d-steps").querySelectorAll("li").forEach((li) => {
+    const n = Number(li.dataset.step);
+    li.className = (n <= at ? "reached" : "") + (n === at ? " current" : "");
+  });
+  const notice = $("d-notice");
+  if (status === "blocked") { notice.className = "notice"; notice.textContent = "O Yoda precisa de alguma informação sua para seguir. Veja a última mensagem e responda abaixo."; }
+  else if (status === "done") { notice.className = "notice done"; notice.textContent = "Pedido concluído. Se algo ficou faltando, é só responder abaixo."; }
+  else if (status === "cancelled") { notice.className = "notice"; notice.textContent = "Este pedido foi cancelado. Se ainda precisar, responda abaixo ou faça um novo pedido."; }
+  else notice.className = "notice hidden";
+}
+
+async function loadDetail() {
+  const it = current; if (!it) return;
+  try {
+    const d = await api("GET", `/api/requests/${it.id}?token=${encodeURIComponent(it.token)}`);
+    if (current !== it) return;
+    setBadge($("d-status"), d.status, d.statusLabel);
+    if (d.priority) { $("d-prio").textContent = PRIORITY_LABELS[d.priority] || ""; $("d-prio").className = "prio " + d.priority; }
+    renderSteps(d.status);
+    loadDeliveries(d.status);
+    loadQuestions();
+    $("d-refreshed").textContent = `Atualizado às ${new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
+
+    const thread = $("d-thread");
+    if (d.comments.length === lastCommentCount) return;
+    const grew = lastCommentCount >= 0 && d.comments.length > lastCommentCount;
+    lastCommentCount = d.comments.length;
+    thread.innerHTML = "";
+    if (!d.comments.length) {
+      thread.innerHTML = '<div class="typing">Ainda sem respostas. O Yoda comenta aqui assim que começar. Esta página se atualiza sozinha.</div>';
+      return;
+    }
+    for (const c of d.comments) {
+      const row = document.createElement("div"); row.className = "msgrow" + (c.mine ? " mine" : "");
+      const isYoda = !c.mine && c.author === "Yoda";
+      row.innerHTML = `<div class="avatar${isYoda ? " yoda" : ""}"></div><div class="bubble"><div class="who"><b></b><span></span></div><div class="body"></div></div>`;
+      const av = row.querySelector(".avatar"); av.setAttribute("aria-hidden", "true");
+      if (!isYoda) av.textContent = initials(c.author);
+      row.querySelector(".who b").textContent = c.mine ? "Você" : c.author;
+      const when = row.querySelector(".who span"); when.textContent = ago(c.createdAt); when.title = fmt(c.createdAt);
+      row.querySelector(".body").innerHTML = md(c.body);
+      thread.appendChild(row);
+    }
+    if (grew && !d.comments[d.comments.length - 1].mine) { toast("Nova resposta no pedido"); thread.lastElementChild.scrollIntoView({ behavior: "smooth", block: "center" }); }
+  } catch (err) {
+    if (current !== it) return;
+    if (lastCommentCount < 0) $("d-thread").innerHTML = "";
+    flash($("reply-msg"), "err", err.message);
+  }
+}
+
+$("reply-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button[type="submit"]');
+  const files = [...replyPicker.files];
+  if (!$("reply").value.trim() && !files.length) { $("reply").focus(); return; }
+  busy(btn, true); clearFlash($("reply-msg"));
+  const it = current;
+  try {
+    let failed = [];
+    if (files.length) failed = await uploadFiles(it.id, it.token, files);
+    if ($("reply").value.trim()) await api("POST", `/api/requests/${it.id}/comments?token=${encodeURIComponent(it.token)}`, { message: $("reply").value });
+    $("reply").value = ""; replyPicker.clear();
+    if (failed.length) flash($("reply-msg"), "err", `Não consegui enviar: ${failed.join("; ")}`);
+    else toast(files.length ? "Enviado ao Yoda" : "Resposta enviada ao Yoda");
+    delivSig = ""; lastCommentCount = -1; await loadDetail();
+  } catch (err) { flash($("reply-msg"), "err", err.message); }
+  finally { busy(btn, false); }
+};
+
+// Ctrl/Cmd + Enter submits the form of any textarea.
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && e.target.tagName === "TEXTAREA") {
+    e.preventDefault(); e.target.form.requestSubmit();
+  }
+});
+
+// ---------- attachments (upload) ----------
+
+const MAX_FILE = 10 * 1024 * 1024, MAX_PICK = 5;
+const ALLOWED_EXT = ["png", "jpg", "jpeg", "gif", "webp", "pdf", "txt", "md", "csv", "json", "docx", "xlsx", "pptx", "zip"];
+const extOf = (n) => (/\.([A-Za-z0-9]{1,8})$/.exec(n) || [])[1]?.toLowerCase() || "";
+function fmtSize(n) {
+  if (n == null) return "";
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function makePicker(inputId, hintId, listId) {
+  let files = [];
+  const input = $(inputId), hint = $(hintId), list = $(listId);
+  hint.textContent = `Até ${MAX_PICK} arquivos de 10 MB: imagens, PDF, texto, planilhas, documentos ou ZIP.`;
+  const paint = () => {
+    list.innerHTML = "";
+    files.forEach((f, i) => {
+      const li = document.createElement("li");
+      li.innerHTML = '<span class="n"></span><span class="sz"></span><button type="button" aria-label="Remover arquivo">×</button>';
+      li.querySelector("button").setAttribute("aria-label", `Remover ${f.name}`);
+      li.querySelector(".n").textContent = f.name; li.querySelector(".sz").textContent = fmtSize(f.size);
+      li.querySelector("button").onclick = () => { files.splice(i, 1); paint(); };
+      list.appendChild(li);
+    });
+  };
+  input.addEventListener("change", () => {
+    const rejected = [];
+    for (const f of input.files) {
+      if (!ALLOWED_EXT.includes(extOf(f.name))) rejected.push(`${f.name}: tipo não permitido`);
+      else if (f.size > MAX_FILE) rejected.push(`${f.name}: passa de 10 MB`);
+      else if (!f.size) rejected.push(`${f.name}: arquivo vazio`);
+      else if (files.length >= MAX_PICK) rejected.push(`${f.name}: máximo de ${MAX_PICK} arquivos`);
+      else files.push(f);
+    }
+    input.value = ""; paint();
+    if (rejected.length) toast(rejected[0] + (rejected.length > 1 ? ` (+${rejected.length - 1})` : ""));
+  });
+  return { get files() { return files; }, clear() { files = []; paint(); } };
+}
+const replyPicker = makePicker("reply-files", "reply-files-hint", "reply-picked");
+const newPicker = makePicker("new-files", "new-files-hint", "new-picked");
+
+// Sends files one by one; returns the names that failed.
+async function uploadFiles(id, token, files) {
+  const failed = [];
+  for (const f of files) {
+    try {
+      const res = await fetch(`/api/requests/${id}/anexos?token=${encodeURIComponent(token)}&name=${encodeURIComponent(f.name)}`, {
+        method: "POST", headers: { "X-Portal-Code": store.code, "Content-Type": "application/octet-stream" }, body: f,
+      });
+      if (!res.ok) { const d = await res.json().catch(() => ({})); failed.push(`${f.name} (${d.error || "falhou"})`); }
+    } catch { failed.push(`${f.name} (sem conexão)`); }
+  }
+  return failed;
+}
+
+// ---------- deliveries ----------
+
+const KIND_ICON = {
+  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+  image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+  document: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+};
+const TYPE_LABEL = { "application/pdf": "PDF", "text/markdown": "Markdown", "text/plain": "Texto", "text/csv": "Planilha CSV", "application/json": "JSON", "application/zip": "ZIP",
+  "image/png": "Imagem PNG", "image/jpeg": "Imagem JPEG", "image/gif": "Imagem GIF", "image/webp": "Imagem WebP", pull_request: "Pull request", deployment: "Deploy", preview_url: "Prévia", branch: "Branch", commit: "Commit" };
+function typeLabel(it) {
+  if (it.kind === "document") return "Documento";
+  if (TYPE_LABEL[it.type]) return TYPE_LABEL[it.type];
+  if (/wordprocessingml/.test(it.type)) return "Word"; if (/spreadsheetml/.test(it.type)) return "Excel"; if (/presentationml/.test(it.type)) return "PowerPoint";
+  return it.kind === "link" ? "Link" : (extOf(it.name) || "Arquivo").toUpperCase();
+}
+function itemUrl(it, download) {
+  const k = it.kind === "document" ? "doc" : "file";
+  return `/api/requests/${current.id}/entregas/${k}/${encodeURIComponent(it.id)}?token=${encodeURIComponent(current.token)}${download ? "&download=1" : ""}`;
+}
+async function fetchBlob(url) {
+  const res = await fetch(url, { headers: { "X-Portal-Code": store.code } });
+  if (res.status === 401) { store.code = ""; route(); }
+  if (!res.ok) throw new Error("Não foi possível abrir este arquivo agora.");
+  return res;
+}
+async function download(it, btn) {
+  busy(btn, true);
+  try {
+    const blob = await (await fetchBlob(itemUrl(it, true))).blob();
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = it.kind === "document" && !/\.md$/i.test(it.name) ? it.name + ".md" : it.name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch (err) { toast(err.message); } finally { busy(btn, false); }
+}
+async function togglePreview(it, card, btn) {
+  const open = card.querySelector(".dl-preview");
+  if (open) { open.remove(); btn.textContent = "Ver"; return; }
+  const box = document.createElement("div"); box.className = "dl-preview"; box.textContent = "Carregando…"; card.appendChild(box); btn.textContent = "Fechar";
+  try {
+    const res = await fetchBlob(itemUrl(it, false));
+    if (it.preview === "image") {
+      const img = document.createElement("img"); img.alt = it.name; img.src = URL.createObjectURL(await res.blob());
+      box.textContent = ""; box.appendChild(img);
+    } else {
+      const text = (await res.text()).slice(0, 200000);
+      box.textContent = ""; const m = document.createElement("div"); m.className = "md"; m.innerHTML = md(text); box.appendChild(m);
+    }
+  } catch (err) { box.textContent = err.message; }
+}
+function deliveryCard(it) {
+  const card = document.createElement("div"); card.className = "dl";
+  const icon = it.kind === "file" && it.preview === "image" ? "image" : it.kind;
+  card.innerHTML = `<div class="dl-row"><div class="dl-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${KIND_ICON[icon]}</svg></div>`
+    + '<div class="dl-main"><div class="dl-name"></div><div class="dl-meta"></div></div><div class="dl-actions"></div></div>';
+  card.querySelector(".dl-name").textContent = it.name; card.querySelector(".dl-name").title = it.name;
+  card.querySelector(".dl-meta").textContent = [typeLabel(it), fmtSize(it.size), it.createdAt ? fmt(it.createdAt) : ""].filter(Boolean).join(" · ");
+  const actions = card.querySelector(".dl-actions");
+  const add = (el) => { actions.appendChild(el); return el; };
+  const button = (label, cls) => { const b = document.createElement("button"); b.type = "button"; b.className = `btn sm ${cls}`; b.innerHTML = `<span class="spin"></span>`; b.append(label); return b; };
+  if (it.kind === "link") {
+    const a = add(document.createElement("a")); a.className = "btn sm primary"; a.textContent = "Abrir"; a.href = it.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+    return card;
+  }
+  if (it.preview) { const v = add(button("Ver", "secondary")); v.onclick = () => togglePreview(it, card, v); }
+  const d = add(button("Baixar", "primary")); d.onclick = () => download(it, d);
+  return card;
+}
+let delivSig = "";
+async function loadDeliveries(status) {
+  const it = current; if (!it) return;
+  const box = $("d-deliv");
+  box.classList.toggle("highlight", status === "done"); $("deliv-tag").classList.toggle("hidden", status !== "done");
+  try {
+    const { items } = await api("GET", `/api/requests/${it.id}/entregas?token=${encodeURIComponent(it.token)}`);
+    if (current !== it) return;
+    const sig = status + JSON.stringify(items.map((x) => [x.id, x.size, x.createdAt]));
+    if (sig === delivSig) return; delivSig = sig;
+    const mine = items.filter((x) => x.mine), theirs = items.filter((x) => !x.mine);
+    const list = $("deliv-list"); list.innerHTML = "";
+    if (!theirs.length) {
+      list.innerHTML = `<div class="deliv-empty"><b>Ainda não há entregas</b>${status === "done" ? "Este pedido foi concluído sem arquivos anexados. Responda abaixo se esperava algum." : "Quando o Yoda anexar arquivos, documentos ou links, eles aparecem aqui."}</div>`;
+    } else theirs.forEach((x) => list.appendChild(deliveryCard(x)));
+    $("deliv-mine-wrap").classList.toggle("hidden", !mine.length);
+    const ml = $("deliv-mine"); ml.innerHTML = ""; mine.forEach((x) => ml.appendChild(deliveryCard(x)));
+  } catch { /* keeps the previous list; the thread shows connection errors */ }
+}
+
+// ---------- agent questions ----------
+
+let askSig = "";
+let askBusy = false;
+async function loadQuestions() {
+  const it = current; if (!it || askBusy) return;
+  try {
+    const { items } = await api("GET", `/api/requests/${it.id}/perguntas?token=${encodeURIComponent(it.token)}`);
+    if (current !== it || askBusy) return;
+    const sig = JSON.stringify(items.map((q) => [q.id, q.relayedAt]));
+    if (sig === askSig) return; askSig = sig;
+    const box = $("ask-list"); box.innerHTML = "";
+    $("d-ask").classList.toggle("hidden", !items.length);
+    items.forEach((q) => box.appendChild(questionCard(q)));
+  } catch { /* keeps the previous cards; the thread shows connection errors */ }
+}
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+let uid = 0;
+function choice(type, name, value, label, desc) {
+  const id = `ask-${++uid}`;
+  const wrap = el("div", "ask-opt");
+  const input = el("input"); input.type = type; input.name = name; input.value = value; input.id = id;
+  const lab = el("label", "", label); lab.htmlFor = id;
+  if (desc) lab.append(el("small", "", desc));
+  wrap.append(input, lab);
+  return { wrap, input };
+}
+
+function questionCard(q) {
+  const card = el("form", "ask-card"); card.noValidate = true;
+  const head = el("div", "ask-head");
+  head.append(el("b", "", q.title || q.prompt || "Pergunta do Yoda"));
+  if (q.issueId !== current.id) head.append(el("span", "ask-sub", `Tarefa ${q.issueIdentifier}: ${q.issueTitle}`));
+  card.append(head);
+  if (q.summary) card.append(el("p", "ask-summary", q.summary));
+  const msg = el("div", "msg"); msg.setAttribute("role", "alert");
+  const getters = [];
+
+  if (q.relayedAt) {
+    card.append(el("p", "ask-done", `Você respondeu ${ago(q.relayedAt)}. O Yoda e a equipe já foram avisados; esta pergunta some quando for conferida no Paperclip.`));
+    card.classList.add("sent");
+    return card;
+  }
+
+  if (q.kind === "ask_user_questions") {
+    q.questions.forEach((qq, qi) => {
+      const f = el("fieldset", "ask-q"); f.append(el("legend", "", qq.prompt + (qq.required ? " *" : "")));
+      const name = `q-${q.id}-${qi}`;
+      const radios = [], textOpt = qq.options.find((o) => o.freeText);
+      let text = null;
+      for (const o of qq.options.filter((o) => !o.freeText)) {
+        const c = choice(qq.multi ? "checkbox" : "radio", name, o.id, o.label, o.description);
+        radios.push(c.input); f.append(c.wrap);
+      }
+      if (textOpt) {
+        text = el(radios.length ? "input" : "textarea"); text.maxLength = 5000;
+        text.placeholder = radios.length ? "Outra resposta (opcional)" : "Escreva sua resposta";
+        text.setAttribute("aria-label", qq.prompt); f.append(text);
+      }
+      card.append(f);
+      getters.push(() => ({ qid: qq.id, optionIds: radios.filter((r) => r.checked).map((r) => r.value), text: text ? text.value : "" }));
+    });
+    var collect = () => ({ answers: Object.fromEntries(getters.map((g) => { const v = g(); return [v.qid, { optionIds: v.optionIds, text: v.text }]; })) });
+    card.append(actions("Enviar resposta"));
+  } else if (q.kind === "request_confirmation" || q.kind === "request_checkbox_confirmation") {
+    card.append(el("p", "ask-prompt", q.prompt));
+    if (q.details) { const d = el("div", "md"); d.innerHTML = md(q.details); card.append(d); }
+    const boxes = [];
+    if (q.options) {
+      const f = el("fieldset", "ask-q");
+      for (const o of q.options) {
+        const c = choice("checkbox", `o-${q.id}`, o.id, o.label, o.description);
+        c.input.checked = q.defaultSelected.includes(o.id); boxes.push(c.input); f.append(c.wrap);
+      }
+      card.append(f);
+    }
+    const reason = el("textarea"); reason.maxLength = 5000; reason.placeholder = `${q.rejectReasonLabel}${q.rejectRequiresReason ? "" : " (opcional)"}`;
+    reason.setAttribute("aria-label", q.rejectReasonLabel); reason.hidden = true;
+    card.append(reason);
+    var collect = (decision) => ({ decision, reason: reason.value, selectedOptionIds: boxes.filter((b) => b.checked).map((b) => b.value) });
+    var decide = true;
+    const bar = el("div", "actions");
+    const yes = el("button", "btn primary", q.acceptLabel); yes.type = "submit"; yes.value = "accept";
+    const no = el("button", "btn secondary", q.rejectLabel); no.type = "submit"; no.value = "reject";
+    for (const b of [yes, no]) b.prepend(el("span", "spin"));
+    no.onclick = (e) => { if (reason.hidden) { e.preventDefault(); reason.hidden = false; reason.focus(); no.append(" (confirmar)"); } };
+    bar.append(yes, no); card.append(bar);
+  } else {
+    card.append(el("p", "ask-prompt", q.prompt));
+    if (q.details) { const d = el("div", "md"); d.innerHTML = md(q.details); card.append(d); }
+    const t = el("textarea"); t.maxLength = 5000; t.placeholder = "Escreva sua resposta"; t.setAttribute("aria-label", "Resposta"); card.append(t);
+    var collect = () => ({ message: t.value });
+    card.append(actions("Enviar resposta"));
+  }
+  if (q.mode === "comment") card.append(el("p", "ask-note", "Sua resposta vai como comentário para a equipe, que continua daí."));
+  card.append(msg);
+
+  function actions(label) {
+    const bar = el("div", "actions"); const b = el("button", "btn primary", label); b.type = "submit"; b.prepend(el("span", "spin")); bar.append(b); return bar;
+  }
+
+  card.onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = e.submitter || card.querySelector('button[type="submit"]'); clearFlash(msg);
+    busy(btn, true); askBusy = true;
+    try {
+      await api("POST", `/api/requests/${current.id}/perguntas/${q.id}/responder?token=${encodeURIComponent(current.token)}`, collect(decide ? btn.value : undefined));
+      toast("Resposta enviada"); askBusy = false; askSig = ""; lastCommentCount = -1; await loadDetail();
+    } catch (err) { flash(msg, "err", err.message); }
+    finally { askBusy = false; busy(btn, false); }
+  };
+  return card;
+}
+
+// ---------- boot ----------
+
+$("name").value = store.name;
+const draft = store.draft;
+if (draft.title) $("title").value = draft.title;
+if (draft.description) $("description").value = draft.description;
+if (draft.priority && $("p-" + draft.priority)) $("p-" + draft.priority).checked = true;
+updateDescCount();
+route();
+</script>
+<script src="/yoda.js"></script>
+</body>
+</html>
