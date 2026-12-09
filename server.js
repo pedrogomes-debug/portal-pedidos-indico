@@ -9,7 +9,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
-const { clientIp } = require("./lib/client-ip");
+const { clientIp, parseTrustProxy } = require("./lib/client-ip");
 
 loadDotEnv(path.join(__dirname, ".env"));
 
@@ -32,7 +32,8 @@ const config = {
   writeLimit: Number(process.env.BRIEFING_WRITE_LIMIT || 120),
   authLinkLimit: Number(process.env.AUTH_LINK_LIMIT || 5),
   // Ligar só com proxy reverso/tunnel na frente: os limites passam a usar o IP real do cliente.
-  trustProxy: String(process.env.TRUST_PROXY || "").trim().toLowerCase() === "true",
+  // Valores: true/N (N proxies que acrescentam ao X-Forwarded-For) ou cloudflare.
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
   smtp: {
     host: process.env.SMTP_HOST || "",
     port: Number(process.env.SMTP_PORT || 465),

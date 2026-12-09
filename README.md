@@ -19,7 +19,7 @@ O portal **não sobe** sem estas quatro variáveis no `.env` (ou no ambiente): `
 
 No Windows, dá para usar `INICIAR PORTAL.cmd`, que pede a chave e o código na primeira vez.
 
-Para colaboradores fora da sua máquina, publique a porta atrás de HTTPS (proxy reverso, Cloudflare Tunnel etc.) e defina `PORTAL_PUBLIC_URL`. **Sempre que houver proxy ou tunnel na frente, defina `TRUST_PROXY=true`**: sem isso todos os pedidos chegam com o mesmo IP e 5 pedidos de link em 15 minutos travam o login de todo mundo, inclusive o do PO. Não ligue se o portal for acessado direto (sem proxy), pois qualquer um poderia forjar o IP pelos cabeçalhos.
+Para colaboradores fora da sua máquina, publique a porta atrás de HTTPS (proxy reverso, Cloudflare Tunnel etc.) e defina `PORTAL_PUBLIC_URL`. **Sempre que houver proxy ou tunnel na frente, defina `TRUST_PROXY` (`true` para um proxy reverso, `cloudflare` para Cloudflare Tunnel; veja a tabela abaixo)**: sem isso todos os pedidos chegam com o mesmo IP e 5 pedidos de link em 15 minutos travam o login de todo mundo, inclusive o do PO. Não ligue se o portal for acessado direto (sem proxy), pois qualquer um poderia forjar o IP pelos cabeçalhos.
 
 Testes: `npm test`.
 
@@ -71,7 +71,7 @@ Todas opcionais, definidas no `.env` (veja `.env.example`):
 | `PAPERCLIP_BRIEFING_PROJECT_ID` | vazio | projeto do Paperclip onde caem as tarefas do Yoda |
 | `BRIEFING_SYNC_INTERVAL_MS` | `300000` | intervalo da consulta ao Paperclip |
 | `AUTH_LINK_LIMIT` | `5` | pedidos de link de login por IP (e por e-mail) a cada 15 minutos |
-| `TRUST_PROXY` | desligado | `true` quando há proxy reverso ou Cloudflare Tunnel na frente: os limites usam o IP real (`CF-Connecting-IP`, depois o primeiro IP de `X-Forwarded-For`). Desligado, os cabeçalhos são ignorados |
+| `TRUST_PROXY` | desligado | `true` (ou `N`) = há 1 (ou N) proxy reverso que **acrescenta** o IP de quem conectou ao fim de `X-Forwarded-For` (nginx com `$proxy_add_x_forwarded_for`) ou que o sobrescreve; o portal usa o último IP (o N-ésimo a partir do fim), e o que vem antes é do cliente e é descartado. `CF-Connecting-IP` é ignorado nesse modo. `cloudflare` = Cloudflare Tunnel na frente: só então `CF-Connecting-IP` vale. Desligado, os cabeçalhos são ignorados |
 | `BRIEFING_WRITE_LIMIT` | `120` | limite de gravações (criar/editar briefings) por IP |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | vazio / `465` | envio de e-mail; sem `SMTP_HOST`, modo simulado |
 | `MAIL_NOTIFY_AUTHOR` | vazio | `true` avisa também o autor quando o briefing é aprovado ou recusado |
