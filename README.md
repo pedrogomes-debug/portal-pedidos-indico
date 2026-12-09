@@ -11,9 +11,11 @@ Precisa de Node 20+ (o `nodemailer` exige) e de `npm install` (instala `nodemail
 
 ```bash
 npm install
-cp .env.example .env   # preencha PAPERCLIP_PORTAL_API_KEY e PORTAL_ACCESS_CODE (no Windows: copy .env.example .env)
+cp .env.example .env   # preencha as 4 variáveis obrigatórias abaixo (no Windows: copy .env.example .env)
 npm start              # http://localhost:3200
 ```
+
+O portal **não sobe** sem estas quatro variáveis no `.env` (ou no ambiente): `PAPERCLIP_PORTAL_API_KEY`, `PORTAL_ACCESS_CODE`, `PAPERCLIP_COMPANY_ID` e `YODA_AGENT_ID`. Os IDs não ficam no repositório, então o `.env.example` os traz vazios. Com o Paperclip real, use o ID da empresa e o ID do agente Yoda (`0a11b5c5-bfe7-4ea7-9328-c765033a2bd2`). Só para testar com o mock (seção abaixo), qualquer texto serve em `PAPERCLIP_COMPANY_ID` (ex.: `mock`).
 
 No Windows, dá para usar `INICIAR PORTAL.cmd`, que pede a chave e o código na primeira vez.
 
@@ -55,7 +57,7 @@ node test/mock-paperclip.js                              # mock em http://localh
 PAPERCLIP_URL=http://localhost:3199 npm start            # portal apontando para o mock
 ```
 
-(No PowerShell: `$env:PAPERCLIP_URL='http://localhost:3199'; npm start`.) Depois: entre como PO, aprove um briefing direcionado ao Yoda e confira a tarefa criada em `http://localhost:3199/__state`. `POST /__set-status` com `{id, status}` muda o status da tarefa para ver o andamento voltar ao portal.
+O `.env` precisa ter as 4 variáveis obrigatórias preenchidas: `PAPERCLIP_COMPANY_ID` (qualquer texto, ex.: `mock`), `YODA_AGENT_ID` (`0a11b5c5-bfe7-4ea7-9328-c765033a2bd2`), `PAPERCLIP_PORTAL_API_KEY` e `PORTAL_ACCESS_CODE` (qualquer valor serve para estes dois com o mock). (No PowerShell: `$env:PAPERCLIP_URL='http://localhost:3199'; npm start`.) Depois: entre como PO, aprove um briefing direcionado ao Yoda e confira a tarefa criada em `http://localhost:3199/__state`. `POST /__set-status` com `{id, status}` muda o status da tarefa para ver o andamento voltar ao portal.
 
 ### Variáveis do Portal do PO
 
