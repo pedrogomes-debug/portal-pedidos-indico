@@ -1,6 +1,82 @@
-# Portal de Pedidos (Yoda)
+# Portal de Pedidos (Yoda) e Portal do PO (briefings)
 
-Página web para colaboradores fazerem pedidos ao Yoda sem acessar o Paperclip.
+Este projeto tem dois portais no mesmo servidor:
+
+- **Portal de Pedidos (Yoda)**, em `/`: colaboradores fazem pedidos ao Yoda sem acessar o Paperclip.
+- **Portal do PO (briefings)**, em `/briefing`, `/po` e `/meus-briefings`: pessoas enviam briefings, o PO aprova, recusa e direciona, e todos acompanham o andamento (Gantt). Veja a seção [Portal do PO (briefings)](#portal-do-po-briefings).
+
+## Como rodar
+
+Precisa de Node 20+ (o `nodemailer` exige) e de `npm install` (instala `nodemailer`, usado só com SMTP real, e as fontes Montserrat e JetBrains Mono, copiadas para `public/fonts/files/` pelo `postinstall`).
+
+```bash
+npm install
+cp .env.example .env   # preencha PAPERCLIP_PORTAL_API_KEY e PORTAL_ACCESS_CODE (no Windows: copy .env.example .env)
+npm start              # http://localhost:3200
+```
+
+No Windows, dá para usar `INICIAR PORTAL.cmd`, que pede a chave e o código na primeira vez.
+
+Para colaboradores fora da sua máquina, publique a porta atrás de HTTPS (proxy reverso, Cloudflare Tunnel etc.) e defina `PORTAL_PUBLIC_URL`.
+
+Testes: `npm test`.
+
+## Portal do PO (briefings)
+
+### Rotas e quem acessa
+
+| Rota | Quem | Para quê |
+| --- | --- | --- |
+| `/briefing` | qualquer pessoa com e-mail de domínio permitido (`ALLOWED_EMAIL_DOMAINS`, padrão `indico.net.br`) ou funcionário cadastrado | escolher o tipo, preencher e enviar um briefing; ver "Meus briefings" (`/briefing#/meus`) |
+| `/po` | só o PO (e-mail igual a `PO_EMAIL`) | fila de briefings, aprovar/recusar, direcionar para um funcionário ou para o Yoda, Gantt, cadastro de funcionários (`/po#/funcionarios`) |
+| `/meus-briefings` | funcionários ativos | ver os briefings direcionados a si e atualizar o andamento |
+
+- O **PO** é a pessoa cujo e-mail está em `PO_EMAIL` (padrão `patrick.ueda@indico.net.br`).
+- **Funcionários** são cadastrados pelo PO em `/po#/funcionarios`. Funcionário ativo pode entrar mesmo com e-mail de outro domínio.
+- Aprovar um briefing **para o Yoda** cria uma tarefa no Paperclip atribuída a ele; o andamento volta para o portal por consulta periódica (`BRIEFING_SYNC_INTERVAL_MS`).
+
+### Como entrar (link mágico por e-mail)
+
+Não há senha. Na tela de entrada a pessoa informa o e-mail e recebe um link que vale 15 minutos e funciona uma vez.
+
+**Em desenvolvimento, sem SMTP:** com `SMTP_HOST` vazio o portal roda em **modo simulado**: nenhum e-mail sai e cada mensagem (link de login, avisos de aprovação etc.) é gravada em `data/outbox.jsonl`, uma por linha. Para entrar:
+
+1. Abra `http://localhost:3200/po` (ou `/briefing`) e informe o e-mail (para o PO, o `PO_EMAIL`).
+2. Abra `data/outbox.jsonl`, pegue o campo com o link `.../auth/entrar?t=...` da última linha e cole no navegador.
+
+**Com SMTP real:** preencha `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` e `MAIL_FROM` (Google Workspace: `smtp.gmail.com`, porta 465, senha de app). `PORTAL_PUBLIC_URL` precisa ser a URL pública (HTTPS), porque entra nos links dos e-mails.
+
+### Testar o fluxo do Yoda sem o Paperclip real
+
+`test/mock-paperclip.js` é um Paperclip simulado (porta 3199). Em dois terminais:
+
+```bash
+node test/mock-paperclip.js                              # mock em http://localhost:3199
+PAPERCLIP_URL=http://localhost:3199 npm start            # portal apontando para o mock
+```
+
+(No PowerShell: `$env:PAPERCLIP_URL='http://localhost:3199'; npm start`.) Depois: entre como PO, aprove um briefing direcionado ao Yoda e confira a tarefa criada em `http://localhost:3199/__state`. `POST /__set-status` com `{id, status}` muda o status da tarefa para ver o andamento voltar ao portal.
+
+### Variáveis do Portal do PO
+
+Todas opcionais, definidas no `.env` (veja `.env.example`):
+
+| Variável | Padrão | O que faz |
+| --- | --- | --- |
+| `PORTAL_PUBLIC_URL` | `http://localhost:PORT` | URL pública; usada nos links dos e-mails e na checagem de Origin |
+| `PO_EMAIL` / `PO_NAME` | `patrick.ueda@indico.net.br` / `Patrick Ueda` | quem é o PO (único aprovador) |
+| `ALLOWED_EMAIL_DOMAINS` | `indico.net.br` | domínios que podem pedir link de login (separados por vírgula) |
+| `PAPERCLIP_BRIEFING_PROJECT_ID` | vazio | projeto do Paperclip onde caem as tarefas do Yoda |
+| `BRIEFING_SYNC_INTERVAL_MS` | `300000` | intervalo da consulta ao Paperclip |
+| `AUTH_LINK_LIMIT` | `5` | pedidos de link de login por IP (e por e-mail) a cada 15 minutos |
+| `BRIEFING_WRITE_LIMIT` | `120` | limite de gravações (criar/editar briefings) por IP |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | vazio / `465` | envio de e-mail; sem `SMTP_HOST`, modo simulado |
+| `MAIL_NOTIFY_AUTHOR` | vazio | `true` avisa também o autor quando o briefing é aprovado ou recusado |
+| `DATA_DIR` | `./data` | pasta dos dados (`requests.json`, `outbox.jsonl` etc.) |
+
+> **Testando com várias pessoas na mesma máquina:** todas compartilham o mesmo IP, e com o padrão de 5 links a cada 15 minutos o login trava logo. No `.env` de teste use `AUTH_LINK_LIMIT=100` (e, se preciso, `BRIEFING_WRITE_LIMIT`). Em produção, mantenha os padrões.
+
+## Portal de Pedidos (Yoda)
 
 **O que o colaborador faz**
 - Entra com um código de acesso compartilhado.
@@ -22,26 +98,13 @@ Página web para colaboradores fazerem pedidos ao Yoda sem acessar o Paperclip.
 - Envio de arquivos: até 10 MB por arquivo, 20 por pedido; tipos aceitos: png, jpg, gif, webp, pdf, txt, md, csv, json, docx, xlsx, pptx, zip. O tipo é decidido pela extensão no servidor e conferido pelo começo do arquivo.
 - Limite de 20 envios a cada 10 minutos por IP.
 
-## Como rodar
-
-Precisa de Node 18+ e não tem dependências.
-
-```bash
-cp .env.example .env   # preencha PAPERCLIP_PORTAL_API_KEY e PORTAL_ACCESS_CODE
-node server.js         # http://localhost:3200
-```
-
-No Windows, dá para usar `INICIAR PORTAL.cmd`, que pede a chave e o código na primeira vez.
-
-Para colaboradores fora da sua máquina, publique a porta atrás de HTTPS (proxy reverso, Cloudflare Tunnel etc.).
-
-## Qual chave usar
+### Qual chave usar
 
 Use uma chave de **um agente que não seja o Yoda** (por exemplo, um agente "Portal de Pedidos" que nunca executa).
 Se a chave for do próprio Yoda, as respostas dos colaboradores aparecem como se o Yoda tivesse escrito, e ele não é avisado delas.
 Crie a chave em Paperclip → agente → API keys (ou `POST /api/agents/:agentId/keys`).
 
-## Rotas
+### Rotas da API (portal de pedidos)
 
 - `GET /api/requests/:id/entregas?token=` lista as entregas (anexos, documentos de entrega, links https públicos).
 - `GET /api/requests/:id/entregas/file/:anexoId?token=[&download=1]` e `.../entregas/doc/:chave?token=` baixam ou mostram um item.
@@ -53,8 +116,10 @@ Crie a chave em Paperclip → agente → API keys (ou `POST /api/agents/:agentId
 - `server.js`: servidor e ponte com a API do Paperclip
 - `entregas.js`: listagem, download e envio de arquivos
 - `perguntas.js`: perguntas dos agentes (listar e responder)
+- `lib/`: Portal do PO (login, briefings, integração com o Yoda, e-mails)
+- `scripts/copy-fonts.js`: copia as fontes de `node_modules` para `public/fonts/files/` (roda no `npm install`)
 - `test/mock-paperclip.js`: Paperclip simulado (porta 3199) com 3 cartões de exemplo; rode o portal com `PAPERCLIP_URL=http://localhost:3199`
-- `public/index.html`: a página
+- `public/index.html`: a página do portal de pedidos; `public/briefing.html`, `po.html`, `meus-briefings.html`: Portal do PO
 - `data/requests.json`: vínculo pedido ↔ token e arquivos enviados (criado automaticamente, não versionar)
 
 ## Pontos em aberto
