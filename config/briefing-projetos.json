@@ -1,0 +1,12 @@
+[
+  { "id": "btb", "nome": "BTB" },
+  { "id": "bernoulli", "nome": "Bernoulli" },
+  { "id": "dermato", "nome": "Dermato" },
+  { "id": "indico", "nome": "Indico" },
+  { "id": "jsl", "nome": "JSL" },
+  { "id": "loccitane", "nome": "L'occitane" },
+  { "id": "persometry", "nome": "Persometry" },
+  { "id": "superbia", "nome": "Supérbia" },
+  { "id": "viva-com-pontos", "nome": "Viva com pontos" },
+  { "id": "yappa", "nome": "Yappa" }
+]
