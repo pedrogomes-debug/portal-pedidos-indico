@@ -9,6 +9,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
+const { clientIp } = require("./lib/client-ip");
 
 loadDotEnv(path.join(__dirname, ".env"));
 
@@ -30,6 +31,8 @@ const config = {
   mailNotifyAuthor: process.env.MAIL_NOTIFY_AUTHOR === "true",
   writeLimit: Number(process.env.BRIEFING_WRITE_LIMIT || 120),
   authLinkLimit: Number(process.env.AUTH_LINK_LIMIT || 5),
+  // Ligar só com proxy reverso/tunnel na frente: os limites passam a usar o IP real do cliente.
+  trustProxy: String(process.env.TRUST_PROXY || "").trim().toLowerCase() === "true",
   smtp: {
     host: process.env.SMTP_HOST || "",
     port: Number(process.env.SMTP_PORT || 465),
@@ -175,7 +178,7 @@ function text(value, field, max, required = true) {
 // Naive in-memory rate limit: 20 writes per IP per 10 minutes.
 const hits = new Map();
 function rateLimit(req) {
-  const ip = req.socket.remoteAddress || "?";
+  const ip = clientIp(req, config.trustProxy);
   const now = Date.now();
   const recent = (hits.get(ip) || []).filter((t) => now - t < 10 * 60 * 1000);
   if (recent.length >= 20) throw new HttpError(429, "Muitos envios seguidos. Aguarde alguns minutos.");
