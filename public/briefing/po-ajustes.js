@@ -1,6 +1,6 @@
 /*
  * Decisão do PO sobre um briefing aguardando aprovação: "Ajustes por campo" (seletor, clique numa
- * linha do documento, sugestões do Claude), Pedir ajustes, Reprovar e a Análise do Claude.
+ * linha do documento, sugestões do Gemini), Pedir ajustes, Reprovar e a Análise do Gemini.
  * A IA só aparece quando o servidor diz que ela está ligada (me.recursos.ia). Quem decide é sempre o PO.
  */
 window.PO_AJUSTES = function ({ api, esc, ic, toast, me }) {
@@ -27,8 +27,8 @@ window.PO_AJUSTES = function ({ api, esc, ic, toast, me }) {
   function iaHtml(b) {
     if (!(me.recursos && me.recursos.ia)) return "";
     const a = b.ia && b.ia.analise;
-    return `<div class="card" id="iabox"><h2>Análise do Claude</h2><p class="small mute">O briefing só é enviado à API do Claude quando você clica. A IA sugere; quem decide é você.</p>
-      <div class="nav"><button id="analisar">${a && a.versao === b.versao ? "Refazer a análise" : "Analisar com Claude"}</button></div>
+    return `<div class="card" id="iabox"><h2>Análise do Gemini</h2><p class="small mute">O briefing só é enviado à API do Gemini quando você clica. A IA sugere; quem decide é você.</p>
+      <div class="nav"><button id="analisar">${a && a.versao === b.versao ? "Refazer a análise" : "Analisar com Gemini"}</button></div>
       <div id="iaout">${a && a.versao === b.versao ? analiseHtml(a) : ""}</div></div>`;
   }
   const analiseHtml = (a) => `<div class="ai">${esc(a.texto)}</div><p class="small mute">${esc(a.modelo)}</p>`;

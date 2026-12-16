@@ -29,11 +29,18 @@ const config = {
   briefingProjectId: process.env.PAPERCLIP_BRIEFING_PROJECT_ID || "",
   syncIntervalMs: Number(process.env.BRIEFING_SYNC_INTERVAL_MS || 300000),
   mailNotifyAuthor: process.env.MAIL_NOTIFY_AUTHOR === "true",
-  // Análise pelo Claude (opcional): sem a chave a análise fica escondida e as rotas respondem 503.
-  anthropicApiKey: process.env.ANTHROPIC_API_KEY || "",
-  anthropicBaseUrl: process.env.ANTHROPIC_BASE_URL || "",
-  iaModel: process.env.IA_MODEL || "claude-opus-5-5",
+  // Análise pelo Gemini (opcional): sem a chave a análise fica escondida e as rotas respondem 503.
+  geminiApiKey: process.env.GEMINI_API_KEY || "",
+  geminiBaseUrl: process.env.GEMINI_BASE_URL || "",
+  iaModel: process.env.IA_MODEL || "gemini-2.5-pro",
   iaLimiteHora: Number(process.env.IA_LIMITE_HORA || 20),
+  // Cópia dos briefings no Google Drive: conta de serviço (JSON ou arquivo) + pasta de destino. Só no servidor.
+  googleServiceAccountJson: process.env.GOOGLE_SERVICE_ACCOUNT_JSON || "",
+  googleServiceAccountFile: process.env.GOOGLE_SERVICE_ACCOUNT_FILE || "",
+  googleDriveFolderId: process.env.GOOGLE_DRIVE_FOLDER_ID || "",
+  googleDriveApiBase: process.env.GOOGLE_DRIVE_API_BASE || "", // só para testes (Drive simulado)
+  googleTokenUrl: process.env.GOOGLE_TOKEN_URL || "", // só para testes
+  driveRetryIntervalMs: Number(process.env.DRIVE_RETRY_INTERVAL_MS || 300000),
   writeLimit: Number(process.env.BRIEFING_WRITE_LIMIT || 120),
   authLinkLimit: Number(process.env.AUTH_LINK_LIMIT || 5),
   // Ligar só com proxy reverso/tunnel na frente: os limites passam a usar o IP real do cliente.
@@ -338,7 +345,10 @@ const yoda = require("./lib/yoda").create({
   filePath: (bid, aid) => path.join(DATA_DIR, "briefing-files", bid, aid),
 });
 const ia = require("./lib/ia").create({ config, HttpError });
-const briefings = require("./lib/briefings").create({ store: portalStore, auth: portalAuth, mailer: portalMailer, yoda, config, HttpError, sendJson, projetos: briefingProjetos, ia });
+const drive = require("./lib/drive").create({
+  store: portalStore, config, buildDoc: briefingViews.renderDocMarkdown, filePath: (bid, aid) => path.join(DATA_DIR, "briefing-files", bid, aid),
+});
+const briefings = require("./lib/briefings").create({ store: portalStore, auth: portalAuth, mailer: portalMailer, yoda, config, HttpError, sendJson, projetos: briefingProjetos, ia, drive });
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://portal.local");
@@ -375,6 +385,8 @@ const server = http.createServer(async (req, res) => {
 server.listen(config.port, () => {
   console.log(`Portal de Pedidos rodando em http://localhost:${config.port}`);
   yoda.startPolling();
+  drive.startRetrying();
+  if (!drive.enabled) console.warn("Google Drive não configurado: as cópias dos briefings ficam pendentes até definir GOOGLE_DRIVE_FOLDER_ID e a conta de serviço.");
 });
 
 function loadDotEnv(file) {

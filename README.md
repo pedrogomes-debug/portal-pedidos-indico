@@ -46,7 +46,8 @@ Testes: `npm test`.
 - **Kanban** (`/po#/kanban`): A fazer, Em andamento, Aguardando aprovação do cliente, Aguardando itens, Concluído e **Atrasado** (automático: prazo vencido e não concluído; nunca é gravado). O andamento dos briefings do Yoda só vem do Paperclip.
 - **Gantt por equipe** (`/po#/gantt`): filtros por equipe, projeto e período, agrupamento, aviso de duas entregas da mesma equipe no mesmo dia e entregas por mês.
 - **"+ Novo projeto":** por enquanto **só o PO** cria projetos (`POST /api/briefing/projetos`); os projetos criados ficam no banco, junto com os de `config/briefing-projetos.json`.
-- **Análise pelo Claude (opcional):** com `ANTHROPIC_API_KEY`, o PO vê "Analisar com Claude" e "Sugerir melhorias". **O que é enviado e quando:** só quando o PO clica, o documento completo do briefing (respostas escritas pelo solicitante, **sem os arquivos anexos**) vai para a API da Anthropic, dentro de um bloco marcado como dado não confiável. O resultado fica guardado por versão (não chama de novo sem pedir). A IA só sugere: quem decide é o PO. Sem a chave, os botões não aparecem e as rotas respondem 503.
+- **Análise pelo Gemini (opcional):** com `GEMINI_API_KEY`, o PO vê "Analisar com Gemini" e "Sugerir melhorias" (resumo, lacunas e sugestões por campo, que o PO aceita com um clique). **O que é enviado e quando:** só quando o PO clica, o documento completo do briefing (respostas escritas pelo solicitante, **sem os arquivos anexos**) vai para a API do Gemini (Google), dentro de um bloco marcado como dado não confiável; briefings acima de 400 mil caracteres respondem 413. O resultado fica guardado por versão (não chama de novo sem pedir). A IA só sugere: quem decide é o PO. A chave fica só no servidor, vai em cabeçalho (nunca na URL) e nem ela, nem o prompt, nem o briefing vão para o log. Sem a chave, os botões não aparecem e as rotas respondem 503.
+- **Cópia no Google Drive:** cada envio de briefing (a versão 1 e cada versão nova depois de um ajuste) é copiado para a pasta do Drive da Indico, numa subpasta `<protocolo> - <título> - v<N>` com `briefing.md` (o documento como estava no envio) e os anexos. Usa uma **conta de serviço** do Google configurada no servidor, nunca o login de cada pessoa. **Se o Drive falhar, o briefing não se perde:** ele já está gravado no portal, a versão fica "cópia no Drive pendente" (o PO vê o aviso no detalhe) e o servidor tenta de novo a cada `DRIVE_RETRY_INTERVAL_MS`, retomando do passo que falhou (sem duplicar pasta, documento nem anexo); o PO também pode clicar em "Tentar de novo agora". Sem a configuração do Drive, os briefings ficam pendentes e são copiados sozinhos quando ela for feita.
 
 ### Como entrar (link mágico por e-mail)
 
@@ -86,9 +87,27 @@ Todas opcionais, definidas no `.env` (veja `.env.example`):
 | `BRIEFING_WRITE_LIMIT` | `120` | limite de gravações (criar/editar briefings) por IP |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | vazio / `465` | envio de e-mail; sem `SMTP_HOST`, modo simulado |
 | `MAIL_NOTIFY_AUTHOR` | vazio | `true` avisa também o autor quando o briefing é aprovado ou reprovado (o e-mail de **ajustes** sai sempre) |
-| `ANTHROPIC_API_KEY` | vazio | chave da API do Claude para a análise do briefing. **Sem a chave, a análise fica escondida** e o resto funciona |
-| `IA_MODEL` / `IA_LIMITE_HORA` | `claude-opus-5-5` / `20` | modelo e máximo de chamadas de IA por hora (no total) |
+| `GEMINI_API_KEY` | vazio | chave da API do Gemini para a análise do briefing. **Sem a chave, a análise fica escondida** e o resto funciona. Veja "Como obter" abaixo |
+| `IA_MODEL` / `IA_LIMITE_HORA` | `gemini-2.5-pro` / `20` | modelo e máximo de chamadas de IA por hora (no total) |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` ou `GOOGLE_SERVICE_ACCOUNT_FILE` | vazio | conta de serviço do Google para o Drive: o **conteúdo** do JSON da chave (em uma linha) ou o **caminho** do arquivo `.json` (prefira o arquivo, fora do repositório). Veja "Como obter" abaixo |
+| `GOOGLE_DRIVE_FOLDER_ID` | vazio | ID da pasta do Drive onde as cópias são criadas (o trecho final da URL `https://drive.google.com/drive/folders/<ID>`) |
+| `DRIVE_RETRY_INTERVAL_MS` | `300000` | de quanto em quanto tempo o servidor tenta de novo as cópias pendentes |
 | `DATA_DIR` | `./data` | pasta dos dados (`requests.json`, `outbox.jsonl` etc.) |
+
+#### Como obter as chaves novas
+
+**`GEMINI_API_KEY`** (Gemini da Indico):
+1. Entre em <https://aistudio.google.com/apikey> com a conta Google da Indico que contratou o Gemini (ou, no Google Cloud, ative a **Generative Language API** no projeto da Indico e crie uma chave de API restrita a essa API).
+2. Crie a chave e copie o valor para `GEMINI_API_KEY` no `.env` do servidor.
+3. Se o modelo padrão não estiver disponível na conta, defina `IA_MODEL` (ex.: `gemini-2.5-flash`).
+
+**Google Drive (`GOOGLE_SERVICE_ACCOUNT_*` e `GOOGLE_DRIVE_FOLDER_ID`):**
+1. No Google Cloud da Indico, abra o projeto e ative a **Google Drive API** (APIs e serviços > Biblioteca).
+2. Em IAM e administração > Contas de serviço, crie uma conta (ex.: `portal-briefings`). Dentro dela, em Chaves > Adicionar chave > JSON, baixe o arquivo. Guarde-o **fora do repositório** e aponte `GOOGLE_SERVICE_ACCOUNT_FILE` para ele (ou cole o conteúdo em `GOOGLE_SERVICE_ACCOUNT_JSON`).
+3. No Drive, use uma **pasta dentro de um Drive compartilhado** e adicione o e-mail da conta de serviço (`...@...iam.gserviceaccount.com`, está no JSON em `client_email`) como **Gerenciador de conteúdo** (ou Editor). Contas de serviço não têm cota própria no "Meu Drive", por isso a pasta precisa estar num Drive compartilhado (ou ser de uma conta com cota que a compartilhe como Editor, e então confira no primeiro envio real).
+4. Copie o ID da pasta (o final da URL ao abrir a pasta) para `GOOGLE_DRIVE_FOLDER_ID`.
+
+Nenhuma dessas credenciais fica no código, no repositório ou em comentário: o `.env` e `data/` estão no `.gitignore`.
 
 > **Testando com várias pessoas na mesma máquina:** todas compartilham o mesmo IP, e com o padrão de 5 links a cada 15 minutos o login trava logo. No `.env` de teste use `AUTH_LINK_LIMIT=100` (e, se preciso, `BRIEFING_WRITE_LIMIT`). Em produção, mantenha os padrões.
 
@@ -132,7 +151,7 @@ Crie a chave em Paperclip → agente → API keys (ou `POST /api/agents/:agentId
 - `server.js`: servidor e ponte com a API do Paperclip
 - `entregas.js`: listagem, download e envio de arquivos
 - `perguntas.js`: perguntas dos agentes (listar e responder)
-- `lib/`: Portal do PO (login, briefings, Kanban/Gantt em `agenda.js`, projetos, IA em `ia.js`, integração com o Yoda, e-mails)
+- `lib/`: Portal do PO (login, briefings, Kanban/Gantt em `agenda.js`, projetos, IA (Gemini) em `ia.js`, cópia no Drive em `drive.js`, integração com o Yoda, e-mails)
 - `scripts/copy-fonts.js`: copia as fontes de `node_modules` para `public/fonts/files/` (roda no `npm install`)
 - `test/mock-paperclip.js`: Paperclip simulado (porta 3199) com 3 cartões de exemplo; rode o portal com `PAPERCLIP_URL=http://localhost:3199`
 - `public/index.html`: a página do portal de pedidos; `public/briefing.html`, `po.html`, `meus-briefings.html`: Portal do PO

@@ -81,6 +81,7 @@
         <div><span>Enviado em</span><b>${esc(brTime(b.enviadoEm))}</b></div><div><span>Versão</span><b>${b.versao}</b></div>
         <div><span>Prioridade pedida</span><b>${esc(b.prioridadeSolicitada || "-")}</b></div><div><span>Anexos</span><b>${b.anexos.length}</b></div></div>
         ${d ? directionBlock(b, d) : ""}
+        ${driveBlock(b)}
         ${aguardando ? `<p><a href="#decidir" id="goto-decide">Ir para a decisão ↓</a></p>` : ""}
         ${b.estado === "ajustes_solicitados" ? pendingAdjust(b) : ""}
         ${b.reenviado && ultimosAjustes(b) ? `<div class="pend warning" role="note"><span class="ic">${ic("warn")}</span><div class="bd"><b>Reenviado com ajustes · v${b.versao}: o que foi pedido na rodada anterior</b>${ultimosAjustes(b)}</div></div>` : ""}
@@ -99,6 +100,15 @@
   const ajustesList = (aj) => (aj && aj.length ? `<ul>${aj.map((a) => `<li><span><b>${esc(a.rotulo)}:</b> ${esc(a.texto)}</span></li>`).join("")}</ul>` : "");
   const ultimosAjustes = (b) => { const d = [...b.decisoes].reverse().find((x) => x.resultado === "ajustes"); return d ? `${d.comentario ? `<span>${esc(d.comentario)}</span>` : ""}${ajustesList(d.ajustes)}` : ""; };
   const decisaoItem = (x) => `<li>v${x.versao}: <b>${esc({ aprovado: "Aprovado", ajustes: "Ajustes pedidos", reprovado: "Reprovado" }[x.resultado] || x.resultado)}</b> por ${esc(x.por)} em ${esc(brTime(x.em))}${x.comentario ? ` — ${esc(x.comentario)}` : ""}${ajustesList(x.ajustes)}${x.notificacaoAutor ? `<br><small>${x.notificacaoAutor.enviadoEm ? `E-mail enviado a ${esc(x.notificacaoAutor.para)} em ${esc(brTime(x.notificacaoAutor.enviadoEm))}.` : `E-mail não enviado: ${esc(x.notificacaoAutor.erro || "falha")}`}</small>` : ""}</li>`;
+
+  // Cópia no Google Drive: mostra "pendente" (com botão) enquanto alguma versão não foi salva.
+  function driveBlock(b) {
+    const dr = b.drive;
+    if (!dr) return "";
+    if (!dr.pendente) return `<p class="small mute">Cópia no Google Drive: ${dr.versoes.length > 1 ? `${dr.versoes.length} versões salvas` : "salva"}.</p>`;
+    const erro = (dr.versoes.find((v) => v.estado !== "ok" && v.erro) || {}).erro;
+    return `<div class="pend warning" role="note"><span class="ic">${ic("warn")}</span><div class="bd"><b>Cópia no Drive pendente</b><span>O briefing está salvo no portal; a cópia no Google Drive será tentada de novo automaticamente.${erro ? ` ${esc(erro)}` : ""}</span><span><button class="sm" id="driveretry">Tentar de novo agora</button></span></div></div>`;
+  }
 
   function pendingAdjust(b) {
     return `<div class="pend warning" role="note"><span class="ic">${ic("warn")}</span><div class="bd"><b>Esperando o autor corrigir</b>${ultimosAjustes(b)}<span><button class="sm" id="reajuste">Reenviar e-mail de ajustes</button></span></div></div>`;
@@ -143,6 +153,7 @@
     if (q("resend")) q("resend").onclick = () => act(q("resend"), () => post("reenviar-email"), "E-mail reenviado.");
     if (q("reajuste")) q("reajuste").onclick = () => act(q("reajuste"), () => post("reenviar-email-ajustes"), "E-mail de ajustes reenviado.");
     if (q("retry")) q("retry").onclick = () => act(q("retry"), () => post("yoda/tentar"), "Nova tentativa feita.");
+    if (q("driveretry")) q("driveretry").onclick = () => act(q("driveretry"), () => post("drive/tentar"), "Nova tentativa feita.");
     if (q("sync")) q("sync").onclick = () => act(q("sync"), () => post("sincronizar"), "Status atualizado.");
     if (q("savedates")) q("savedates").onclick = () => act(q("savedates"), () => api("PATCH", `/api/po/briefings/${b.id}/direcionamento`, { equipe: q("deq").value, inicio: q("dini").value, prazo: q("dprz").value, resumo: q("dres").value }), "Datas salvas.");
     if (q("resp")) {

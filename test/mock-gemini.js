@@ -1,6 +1,6 @@
 /*
- * API do Claude simulada (POST /v1/messages), para testar lib/ia.js sem chave nem rede.
- * `state.next` define a próxima resposta: { text } | { stop_reason } | { status }. Guarda as requisições.
+ * API do Gemini simulada (POST /v1beta/models/<modelo>:generateContent), para testar lib/ia.js sem chave nem rede.
+ * `state.next` define a próxima resposta: { text } | { finishReason } | { blockReason } | { status }. Guarda as requisições.
  */
 const http = require("node:http");
 
@@ -13,17 +13,16 @@ function start(port = 0) {
     try { body = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { /* ignora */ }
     state.calls.push({ method: req.method, url: req.url, headers: req.headers, body });
     const n = state.next || {};
-    if (!(n.times > 1)) state.next = null; else n.times -= 1; // `times`: repete a resposta (o SDK tenta de novo em 5xx)
+    if (!(n.times > 1)) state.next = null; else n.times -= 1;
     if (n.status) {
       res.writeHead(n.status, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ type: "error", error: { type: "api_error", message: "falha simulada com segredo-no-erro" } }));
+      return res.end(JSON.stringify({ error: { code: n.status, message: "falha simulada com segredo-no-erro", status: "INTERNAL" } }));
     }
     res.writeHead(200, { "Content-Type": "application/json" });
+    if (n.blockReason) return res.end(JSON.stringify({ promptFeedback: { blockReason: n.blockReason } }));
     res.end(JSON.stringify({
-      id: "msg_test", type: "message", role: "assistant", model: "claude-opus-5-5",
-      content: n.stop_reason === "refusal" ? [] : [{ type: "text", text: n.text ?? state.text }],
-      stop_reason: n.stop_reason || "end_turn", stop_sequence: null,
-      usage: { input_tokens: 10, output_tokens: 10 },
+      candidates: [{ content: { role: "model", parts: [{ text: n.text ?? state.text }] }, finishReason: n.finishReason || "STOP" }],
+      usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 10 }, modelVersion: "gemini-2.5-pro",
     }));
   });
   return new Promise((resolve) => server.listen(port, () => resolve({
