@@ -36,7 +36,7 @@ label{display:block;font-size:13px;font-weight:500;color:var(--ink-2);margin:12p
 .qrow b{display:block;font:600 13px var(--font-display);margin-bottom:2px}
 .qrow .small{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .detail h2{margin-top:0}
-.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 18px;margin:12px 0}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px 18px;margin:12px 0}
 .kv div span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 .kv div b{font-weight:600;word-break:break-word}
 .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
@@ -69,7 +69,7 @@ table.grid th{font:600 11px var(--font-display);text-transform:uppercase;letter-
 .g-label a:hover{text-decoration:underline}
 .g-label .small{color:var(--muted)}
 .g-track{position:relative;min-height:46px}
-.g-ticks{position:relative;height:30px}
+.g-ticks{position:relative;height:40px}
 .g-tick{position:absolute;top:0;bottom:0;border-left:1px solid var(--line);padding:6px 4px;white-space:nowrap}
 .g-row .g-track .g-tick{padding:0}
 .g-bar{position:absolute;top:11px;height:24px;min-width:6px;border-radius:6px;color:#fff;font:600 11px/24px var(--font-display);padding:0 8px;overflow:hidden;white-space:nowrap;text-decoration:none;display:flex;align-items:center;gap:4px}
@@ -78,7 +78,7 @@ table.grid th{font:600 11px var(--font-display);text-transform:uppercase;letter-
 .g-group{padding:8px 12px;background:var(--surface-2);border-bottom:1px solid var(--line);font:700 11px var(--font-display);text-transform:uppercase;letter-spacing:.08em;color:var(--navy)}
 .g-bar:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .g-today{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed var(--critical);z-index:2;pointer-events:none}
-.g-ticks .g-today::after{content:"Hoje";position:absolute;top:-1px;left:3px;font:700 10px var(--font-display);color:var(--brand-hover);background:var(--surface-2);padding:0 3px}
+.g-ticks .g-today::after{content:"Hoje";position:absolute;bottom:0;left:3px;font:700 10px/12px var(--font-display);color:var(--brand-hover);background:var(--surface-2);padding:0 3px}
 .g-mobile{display:none}
 .g-week{font:600 12px var(--font-display);color:var(--muted);margin:16px 0 6px}
 .g-item{display:block;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);text-decoration:none;color:var(--ink);margin-bottom:8px}
@@ -102,7 +102,7 @@ table.grid th{font:600 11px var(--font-display);text-transform:uppercase;letter-
 .sug b{grid-column:1/-1;font:600 12px var(--font-display);color:var(--navy)}
 .ai{white-space:pre-wrap;margin-top:10px;padding:12px 14px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;background:var(--surface-2);font-size:13px;line-height:1.5}
 .sheet .clicavel{cursor:pointer}.sheet .clicavel:hover{outline:2px solid color-mix(in srgb,var(--warning) 60%,transparent);outline-offset:2px}
-.kanban{display:grid;grid-template-columns:repeat(6,minmax(230px,1fr));gap:12px;overflow-x:auto;padding-bottom:10px;align-items:start}
+.kanban{display:grid;grid-template-columns:repeat(6,minmax(160px,1fr));gap:12px;overflow-x:auto;padding-bottom:10px;align-items:start}
 .kcol{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:10px;min-height:140px}
 .kcol.over{outline:2px dashed var(--accent)}
 .kcol.atrasado{border-color:color-mix(in srgb,var(--critical) 35%,transparent);background:color-mix(in srgb,var(--critical) 4%,var(--surface))}
@@ -110,8 +110,8 @@ table.grid th{font:600 11px var(--font-display);text-transform:uppercase;letter-
 .kcard{display:grid;gap:5px;margin-bottom:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:var(--shadow)}
 .kcard[draggable=true]{cursor:grab}
 .kcard.late{border-left:4px solid var(--critical)}
-.kcard b{font:600 13px var(--font-display);color:var(--ink)}
-.kcard .resumo{margin:0;font-size:12px;color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.kcard{min-width:0}.kcard b{overflow-wrap:anywhere;font:600 13px var(--font-display);color:var(--ink)}
+.kcard .resumo{margin:0;overflow-wrap:anywhere;font-size:12px;color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .kcard .chips{display:flex;gap:6px;flex-wrap:wrap}
 .kact{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:4px}
 .kact select{min-height:32px;font-size:12px;max-width:170px}

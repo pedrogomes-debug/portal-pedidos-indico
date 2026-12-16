@@ -310,7 +310,7 @@
   function vDoc() {
     const files = st.sentFiles || [];
     const html = DOC.renderHtml(T(), st.A, files, { protocolo: st.prot, quando: st.when, autorNome: st.A.solicitante, autorEmail: me.email, status: "Aguardando aprovação do PO", pendencias: DOC.pend(T(), st.A, files).filter((p) => !p.block) });
-    app.innerHTML = `<div class="pend ok" role="status"><span class="ic">${ic("ok")}</span><div class="bd"><b>OK · Briefing enviado</b> Protocolo <span class="proto">${esc(st.prot)}</span> · situação: <b>Aguardando aprovação do PO</b>. Você acompanha em <a href="/briefing#/meus">Meus envios</a>${st.edit ? "" : ""}.</div></div>
+    app.innerHTML = `<div class="pend ok" role="status"><span class="ic">${ic("ok")}</span><div class="bd"><b>OK · Briefing enviado</b> Protocolo <span class="proto">${esc(st.prot)}</span> · situação: <b class="in">Aguardando aprovação do PO</b>. Você acompanha em <a href="/briefing#/meus">Meus envios</a>${st.edit ? "" : ""}.</div></div>
       <div class="nav" style="margin:0 0 14px"><button id="cp">Copiar texto</button><span class="sp"></span><button class="go" id="new">Novo briefing</button></div>
       <div class="sheet" id="sheet">${html}</div>`;
     document.getElementById("new").onclick = () => { st = { screen: "type", type: null, cur: null, A: {} }; setFiles([]); render(); };

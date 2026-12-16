@@ -70,6 +70,8 @@
 
   const eqOpts = (cur) => EQUIPES.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${l}</option>`).join("");
 
+  const rotuloAnexo = (b, a) => ((b.campos || []).find((c) => c.id === a.pergunta) || {}).l || "";
+
   function render(b, funcs) {
     setHead(b.titulo || "Briefing", "");
     const d = b.direcionamento;
@@ -86,7 +88,7 @@
         ${b.estado === "ajustes_solicitados" ? pendingAdjust(b) : ""}
         ${b.reenviado && ultimosAjustes(b) ? `<div class="pend warning" role="note"><span class="ic">${ic("warn")}</span><div class="bd"><b>Reenviado com ajustes · v${b.versao}: o que foi pedido na rodada anterior</b>${ultimosAjustes(b)}</div></div>` : ""}
         ${b.pontosAtencao && b.pontosAtencao.length ? `<div class="pend warning" role="note"><span class="ic">${ic("warn")}</span><div class="bd"><b>Pontos de atenção</b><ul>${b.pontosAtencao.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></div></div>` : ""}
-        ${b.anexos.length ? `<h3>Anexos</h3><div class="attach">${b.anexos.map((a) => `<a href="/api/briefings/${b.id}/anexos/${a.id}">${esc(a.nome)} (${Math.max(1, Math.round(a.tamanho / 1024))} KB)</a>`).join("")}</div>` : ""}
+        ${b.anexos.length ? `<h3>Anexos</h3><div class="attach">${b.anexos.map((a) => `<a href="/api/briefings/${b.id}/anexos/${a.id}">${esc(a.nome)} (${Math.max(1, Math.round(a.tamanho / 1024))} KB)${rotuloAnexo(b, a) ? ` · ${esc(rotuloAnexo(b, a))}` : ""}</a>`).join("")}</div>` : ""}
         ${b.decisoes.length ? `<h3>Decisões</h3><ul class="tl">${b.decisoes.map(decisaoItem).join("")}</ul>` : ""}
         ${(b.versoesAnteriores || []).map((v) => `<details class="more"><summary>Ver versão anterior · v${v.versao} (substituída)</summary><div class="sheet">${v.documentoHtml}</div></details>`).join("")}
       </div>
