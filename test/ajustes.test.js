@@ -163,7 +163,7 @@ describe("migração e modelo anterior", () => {
     assert.equal(d.body.decisoes[0].resultado, "ajustes");
     assert.equal(d.body.decisoes[0].comentario, "Faltou o contexto.");
     assert.equal(d.body.ajustesPedidos.comentario, "Faltou o contexto.");
-    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, "briefings.json"), "utf8")).versaoEsquema ?? 2, 2);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, "briefings.json"), "utf8")).versaoEsquema, 3);
   });
 
   test("briefing do modelo anterior abre sem erro e mostra as respostas que sobraram", async () => {

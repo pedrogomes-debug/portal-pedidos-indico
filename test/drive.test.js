@@ -75,14 +75,14 @@ describe("Drive configurado (mock)", () => {
   test("falha no meio: retoma do anexo, sem repetir pasta nem documento; botão do PO tenta de novo", async () => {
     const id = await envia(ana, validAjuste({ titulo: "Meio do caminho" }));
     await espera(async () => !(await driveOf(id)).pendente);
-    // Segundo briefing: deixa passar pasta e documento (2 chamadas de busca/criação + upload) e quebra no anexo.
+    // Segundo briefing: deixa passar pasta e documento (5 chamadas) e quebra no anexo.
     const quase = await ana.request("POST", "/api/briefings", { json: validAjuste({ titulo: "Quebra no anexo" }) });
     const id2 = quase.body.id;
     await ana.request("POST", `/api/briefings/${id2}/anexos?pergunta=${Q_ANEXO}&name=print.png`, { raw: PNG });
     const png = () => drive.state.files.filter((f) => f.name === "print.png").length;
     const png0 = png();
     drive.state.n = 0;
-    drive.state.failAfter = 3; // busca da pasta, criação da pasta e documento passam; o anexo falha
+    drive.state.failAfter = 5; // pasta (busca+criação) e documento (busca+envio) passam; o anexo falha
     await ana.request("POST", `/api/briefings/${id2}/enviar`);
     const d = await espera(async () => { const x = await driveOf(id2); return x && x.versoes[0].erro && x; });
     assert.equal(d.pendente, true);

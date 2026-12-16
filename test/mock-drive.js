@@ -34,6 +34,10 @@ function start({ publicKey, parentId, port = 0 }) {
     if (req.method === "GET" && url.pathname === "/drive/v3/files") {
       const q = url.searchParams.get("q");
       const name = /name='((?:[^'\\]|\\.)*)'/.exec(q)[1].replace(/\\(.)/g, "$1");
+      if (q.includes("mimeType!=")) {
+        const pai = /'([^']+)' in parents/.exec(q)[1];
+        return send(200, { files: state.files.filter((f) => f.name === name && f.parent === pai).map((f) => ({ id: f.id })) });
+      }
       return send(200, { files: state.folders.filter((f) => f.name === name && f.parents[0] === parentId).map((f) => ({ id: f.id })) });
     }
     if (req.method === "POST" && url.pathname === "/drive/v3/files") {

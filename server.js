@@ -346,7 +346,7 @@ const yoda = require("./lib/yoda").create({
 });
 const ia = require("./lib/ia").create({ config, HttpError });
 const drive = require("./lib/drive").create({
-  store: portalStore, config, buildDoc: briefingViews.renderDocMarkdown, filePath: (bid, aid) => path.join(DATA_DIR, "briefing-files", bid, aid),
+  store: portalStore, config, buildDoc: briefingViews.renderDocRedigido, filePath: (bid, aid) => path.join(DATA_DIR, "briefing-files", bid, aid),
 });
 const briefings = require("./lib/briefings").create({ store: portalStore, auth: portalAuth, mailer: portalMailer, yoda, config, HttpError, sendJson, projetos: briefingProjetos, ia, drive });
 

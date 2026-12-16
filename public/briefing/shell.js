@@ -138,6 +138,14 @@ window.PORTAL = (function () {
       if (nx) { localStorage.removeItem("portal.next_hash"); if (page === "/briefing" && !location.hash) location.hash = nx; }
     } catch (x) { /* sem armazenamento */ }
     renderNav(me);
+    // O PO precisa saber já na entrada que as cópias no Drive não estão sendo feitas.
+    if (me.papeis.includes("po") && me.recursos && me.recursos.drive === false) {
+      const aviso = document.createElement("div");
+      aviso.className = "pend warning";
+      aviso.setAttribute("role", "note");
+      aviso.innerHTML = `<span class="ic">${ic("warn")}</span><div class="bd"><b>Google Drive não configurado</b><span>Os briefings enviados não estão sendo copiados para o Drive. Peça a quem cuida do servidor para configurar a conta de serviço e a pasta (veja o README); as cópias pendentes sobem sozinhas depois.</span></div>`;
+      app.parentNode.insertBefore(aviso, app);
+    }
     window.addEventListener("hashchange", () => renderNav(me));
     return me;
   }

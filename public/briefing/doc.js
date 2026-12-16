@@ -20,6 +20,11 @@
   // LGPD: CPF (com ou sem pontuação) e número de cartão são dados pessoais que não devem ir no briefing.
   const CPF = /(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)/;
   const CARD = /(?<!\d)(?:\d[ -]?){15}\d(?!\d)/;
+  // Antes de sair do portal (Gemini, Drive) CPF e cartão são trocados por marcadores. O cartão vem primeiro:
+  // 16 dígitos também "contêm" 11 dígitos de CPF.
+  const redact = (s) => String(s ?? "")
+    .replace(/(?<!\d)(?:\d[ -]?){15}\d(?!\d)/g, "[número de cartão removido]")
+    .replace(/(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)/g, "[CPF removido]");
   const EMAIL_OK = (v) => /^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(String(v || "").trim());
   const HAS_EMAIL = (v) => String(v || "").split(/[\s,;()<>\[\]]+/).some(EMAIL_OK);
   const NAME_OK = (v) => {
@@ -173,5 +178,5 @@
     return out.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
   }
 
-  return { esc, br, SECRET, EMAIL_OK, HAS_EMAIL, NAME_OK, activeFiles, orF, visible, rowFilled, cell, empty, fmt, pend, renderHtml, renderMarkdown };
+  return { esc, br, redact, SECRET, EMAIL_OK, HAS_EMAIL, NAME_OK, activeFiles, orF, visible, rowFilled, cell, empty, fmt, pend, renderHtml, renderMarkdown };
 });

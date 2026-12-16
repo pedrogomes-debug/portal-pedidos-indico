@@ -105,9 +105,10 @@
   function driveBlock(b) {
     const dr = b.drive;
     if (!dr) return "";
-    if (!dr.pendente) return `<p class="small mute">Cópia no Google Drive: ${dr.versoes.length > 1 ? `${dr.versoes.length} versões salvas` : "salva"}.</p>`;
-    const erro = (dr.versoes.find((v) => v.estado !== "ok" && v.erro) || {}).erro;
-    return `<div class="pend warning" role="note"><span class="ic">${ic("warn")}</span><div class="bd"><b>Cópia no Drive pendente</b><span>O briefing está salvo no portal; a cópia no Google Drive será tentada de novo automaticamente.${erro ? ` ${esc(erro)}` : ""}</span><span><button class="sm" id="driveretry">Tentar de novo agora</button></span></div></div>`;
+    const aviso = dr.incompleto ? `<div class="pend warning" role="note"><span class="ic">${ic("warn")}</span><div class="bd"><b>Cópia no Drive sem alguns anexos</b>${dr.versoes.filter((v) => v.estado === "incompleto").map((v) => `<span>v${esc(v.versao)}: ${esc(v.erro || "")}</span>`).join("")}</div></div>` : "";
+    if (!dr.pendente) return aviso || `<p class="small mute">Cópia no Google Drive: ${dr.versoes.length > 1 ? `${dr.versoes.length} versões salvas` : "salva"}.</p>`;
+    const erro = (dr.versoes.find((v) => v.estado === "pendente" && v.erro) || {}).erro;
+    return `<div class="pend warning" role="note"><span class="ic">${ic("warn")}</span><div class="bd"><b>Cópia no Drive pendente</b><span>O briefing está salvo no portal; a cópia no Google Drive será tentada de novo automaticamente.${erro ? ` ${esc(erro)}` : ""}</span><span><button class="sm" id="driveretry">Tentar de novo agora</button></span></div></div>${aviso}`;
   }
 
   function pendingAdjust(b) {

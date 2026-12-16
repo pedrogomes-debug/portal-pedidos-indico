@@ -53,7 +53,8 @@ describe("IA ligada (mock local)", () => {
     assert.equal(r.body.versao, 1);
     const call = mock.state.calls[0];
     assert.match(call.url, /^\/v1beta\/models\/gemini-2\.5-pro:generateContent$/);
-    assert.equal(call.body.generationConfig.maxOutputTokens, 16000);
+    assert.equal(call.body.generationConfig.maxOutputTokens, 24000, "16000 de resposta + 8000 de thinking");
+    assert.equal(call.body.generationConfig.thinkingConfig.thinkingBudget, 8000);
     assert.equal(call.body.generationConfig.responseSchema, undefined);
     assert.equal(call.headers["x-goog-api-key"], CHAVE, "usa a chave configurada, no cabeçalho");
     assert.doesNotMatch(call.url, /AIza/, "chave fora da URL");

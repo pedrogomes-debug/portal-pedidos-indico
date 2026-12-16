@@ -5,13 +5,14 @@
 const http = require("node:http");
 
 function start(port = 0) {
-  const state = { calls: [], next: null, text: "RESUMO: Briefing claro.\nESTÁ CLARO:\n- ok\nRECOMENDAÇÃO: Aprovar, está completo." };
+  const state = { calls: [], next: null, delay: 0, text: "RESUMO: Briefing claro.\nESTÁ CLARO:\n- ok\nRECOMENDAÇÃO: Aprovar, está completo." };
   const server = http.createServer(async (req, res) => {
     const chunks = [];
     for await (const c of req) chunks.push(c);
     let body = {};
     try { body = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { /* ignora */ }
     state.calls.push({ method: req.method, url: req.url, headers: req.headers, body });
+    if (state.delay) await new Promise((r) => setTimeout(r, state.delay));
     const n = state.next || {};
     if (!(n.times > 1)) state.next = null; else n.times -= 1;
     if (n.status) {
