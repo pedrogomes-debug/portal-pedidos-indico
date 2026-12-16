@@ -62,6 +62,7 @@ window.PORTAL = (function () {
     if (me.papeis.includes("funcionario")) out.push({ href: "/meus-briefings", label: "Meus briefings", match: (p) => p === "/meus-briefings" });
     if (me.papeis.includes("po")) {
       out.push({ sec: "PO" }, { href: "/po#/fila", label: "Fila do PO", match: (p, h) => p === "/po" && (h === "" || h.startsWith("#/fila") || h.startsWith("#/b/")) },
+        { href: "/po#/kanban", label: "Kanban", match: (p, h) => p === "/po" && h.startsWith("#/kanban") },
         { href: "/po#/gantt", label: "Gantt", match: (p, h) => p === "/po" && h.startsWith("#/gantt") },
         { href: "/po#/funcionarios", label: "Funcionários", match: (p, h) => p === "/po" && h.startsWith("#/funcionarios") });
     }
@@ -122,11 +123,20 @@ window.PORTAL = (function () {
     try {
       me = await api("GET", "/api/auth/eu");
     } catch (e) {
-      if (e.status === 401) { showLogin(app, page); return null; }
+      if (e.status === 401) {
+        // O link do e-mail de ajustes traz #/corrigir/<id>: guarda para voltar depois do login.
+        if (location.hash.startsWith("#/corrigir/")) { try { localStorage.setItem("portal.next_hash", location.hash); } catch (x) { /* sem armazenamento */ } }
+        showLogin(app, page);
+        return null;
+      }
       app.innerHTML = `<div class="card">${esc(e.message)}</div>`;
       return null;
     }
     out.me = me;
+    try {
+      const nx = localStorage.getItem("portal.next_hash");
+      if (nx) { localStorage.removeItem("portal.next_hash"); if (page === "/briefing" && !location.hash) location.hash = nx; }
+    } catch (x) { /* sem armazenamento */ }
     renderNav(me);
     window.addEventListener("hashchange", () => renderNav(me));
     return me;
