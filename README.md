@@ -30,12 +30,23 @@ Testes: `npm test`.
 | Rota | Quem | Para quê |
 | --- | --- | --- |
 | `/briefing` | qualquer pessoa com e-mail de domínio permitido (`ALLOWED_EMAIL_DOMAINS`, padrão `indico.net.br`) ou funcionário cadastrado | escolher o tipo, preencher e enviar um briefing; ver "Meus briefings" (`/briefing#/meus`) |
-| `/po` | só o PO (e-mail igual a `PO_EMAIL`) | fila de briefings, aprovar/recusar, direcionar para um funcionário ou para o Yoda, Gantt, cadastro de funcionários (`/po#/funcionarios`) |
+| `/po` | só o PO (e-mail igual a `PO_EMAIL`) | fila de briefings, aprovar (com equipe, datas e resumo), pedir ajustes por campo, reprovar, direcionar para um funcionário ou para o Yoda, Kanban (`/po#/kanban`), Gantt por equipe, cadastro de funcionários (`/po#/funcionarios`) |
 | `/meus-briefings` | funcionários ativos | ver os briefings direcionados a si e atualizar o andamento |
 
 - O **PO** é a pessoa cujo e-mail está em `PO_EMAIL` (padrão `patrick.ueda@indico.net.br`).
 - **Funcionários** são cadastrados pelo PO em `/po#/funcionarios`. Funcionário ativo pode entrar mesmo com e-mail de outro domínio.
 - Aprovar um briefing **para o Yoda** cria uma tarefa no Paperclip atribuída a ele; o andamento volta para o portal por consulta periódica (`BRIEFING_SYNC_INTERVAL_MS`).
+
+### Indico Briefing (modelos, ajustes, Kanban e Gantt)
+
+- **11 modelos enxutos** (Peças de criação, Nova LP ou site, Dashboard, Missão, E-mail, Campanha, Apresentação, Integração via API, Inserção de benefício, Bucket e Solicitação de ajuste), em `public/briefing/types.js`. As regras do formulário (nome e sobrenome, e-mail de quem aprova, anexo por pergunta, alertas de LGPD) ficam em `public/briefing/doc.js` e valem no navegador **e** no servidor.
+- **Anexo por pergunta:** cada arquivo vai ligado a uma pergunta (`POST /api/briefings/:id/anexos?pergunta=<id>&name=...`). A planilha modelo dos campos de formulário é baixada em `/briefing/modelo-campos-formulario.xlsx`.
+- **Ajustes e versões:** o PO aponta o que corrigir em cada campo (`pedir-ajustes`). O autor recebe o e-mail "Corrigir o briefing" (só com o texto do PO e o link `/briefing#/corrigir/<id>`; **nunca** as respostas), corrige e reenvia: cada reenvio é uma versão nova. **Reprovar** é separado e final. Briefings gravados como `recusado` viram `ajustes_solicitados` sozinhos (migração do banco, `versaoEsquema` 2).
+- **Aprovação:** equipe (Criação ou Desenvolvimento), responsável (Yoda ou funcionário), início, entrega, data de aprovação e resumo (até 280 caracteres; vazio usa um resumo automático). As datas podem ser editadas depois (`PATCH /api/po/briefings/:id/direcionamento`).
+- **Kanban** (`/po#/kanban`): A fazer, Em andamento, Aguardando aprovação do cliente, Aguardando itens, Concluído e **Atrasado** (automático: prazo vencido e não concluído; nunca é gravado). O andamento dos briefings do Yoda só vem do Paperclip.
+- **Gantt por equipe** (`/po#/gantt`): filtros por equipe, projeto e período, agrupamento, aviso de duas entregas da mesma equipe no mesmo dia e entregas por mês.
+- **"+ Novo projeto":** por enquanto **só o PO** cria projetos (`POST /api/briefing/projetos`); os projetos criados ficam no banco, junto com os de `config/briefing-projetos.json`.
+- **Análise pelo Claude (opcional):** com `ANTHROPIC_API_KEY`, o PO vê "Analisar com Claude" e "Sugerir melhorias". **O que é enviado e quando:** só quando o PO clica, o documento completo do briefing (respostas escritas pelo solicitante, **sem os arquivos anexos**) vai para a API da Anthropic, dentro de um bloco marcado como dado não confiável. O resultado fica guardado por versão (não chama de novo sem pedir). A IA só sugere: quem decide é o PO. Sem a chave, os botões não aparecem e as rotas respondem 503.
 
 ### Como entrar (link mágico por e-mail)
 
@@ -74,7 +85,9 @@ Todas opcionais, definidas no `.env` (veja `.env.example`):
 | `TRUST_PROXY` | desligado | `true` (ou `N`) = há 1 (ou N) proxy reverso que **acrescenta** o IP de quem conectou ao fim de `X-Forwarded-For` (nginx com `$proxy_add_x_forwarded_for`) ou que o sobrescreve; o portal usa o último IP (o N-ésimo a partir do fim), e o que vem antes é do cliente e é descartado. `CF-Connecting-IP` é ignorado nesse modo. `cloudflare` = Cloudflare Tunnel na frente: só então `CF-Connecting-IP` vale. Desligado, os cabeçalhos são ignorados |
 | `BRIEFING_WRITE_LIMIT` | `120` | limite de gravações (criar/editar briefings) por IP |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | vazio / `465` | envio de e-mail; sem `SMTP_HOST`, modo simulado |
-| `MAIL_NOTIFY_AUTHOR` | vazio | `true` avisa também o autor quando o briefing é aprovado ou recusado |
+| `MAIL_NOTIFY_AUTHOR` | vazio | `true` avisa também o autor quando o briefing é aprovado ou reprovado (o e-mail de **ajustes** sai sempre) |
+| `ANTHROPIC_API_KEY` | vazio | chave da API do Claude para a análise do briefing. **Sem a chave, a análise fica escondida** e o resto funciona |
+| `IA_MODEL` / `IA_LIMITE_HORA` | `claude-opus-5-5` / `20` | modelo e máximo de chamadas de IA por hora (no total) |
 | `DATA_DIR` | `./data` | pasta dos dados (`requests.json`, `outbox.jsonl` etc.) |
 
 > **Testando com várias pessoas na mesma máquina:** todas compartilham o mesmo IP, e com o padrão de 5 links a cada 15 minutos o login trava logo. No `.env` de teste use `AUTH_LINK_LIMIT=100` (e, se preciso, `BRIEFING_WRITE_LIMIT`). Em produção, mantenha os padrões.
@@ -119,7 +132,7 @@ Crie a chave em Paperclip → agente → API keys (ou `POST /api/agents/:agentId
 - `server.js`: servidor e ponte com a API do Paperclip
 - `entregas.js`: listagem, download e envio de arquivos
 - `perguntas.js`: perguntas dos agentes (listar e responder)
-- `lib/`: Portal do PO (login, briefings, integração com o Yoda, e-mails)
+- `lib/`: Portal do PO (login, briefings, Kanban/Gantt em `agenda.js`, projetos, IA em `ia.js`, integração com o Yoda, e-mails)
 - `scripts/copy-fonts.js`: copia as fontes de `node_modules` para `public/fonts/files/` (roda no `npm install`)
 - `test/mock-paperclip.js`: Paperclip simulado (porta 3199) com 3 cartões de exemplo; rode o portal com `PAPERCLIP_URL=http://localhost:3199`
 - `public/index.html`: a página do portal de pedidos; `public/briefing.html`, `po.html`, `meus-briefings.html`: Portal do PO
