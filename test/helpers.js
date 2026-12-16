@@ -110,6 +110,7 @@ const validBucket = (over = {}) => ({
     solicitante: "Ana Autora",
     cliente: "BTB",
     projId: "btb",
+    contato: "Maria Souza - maria@cliente.com",
     titulo: "cliente-projeto-arquivos",
     funcao: "Guardar as bases enviadas pelo cliente e receber arquivos de uma integração semanal.",
     acessos: [{ nome: "Ana", email: "ana@indico.net.br", tipo: "Leitura e escrita" }],
@@ -125,7 +126,22 @@ const validBeneficio = (over = {}) => ({
     titulo: "20% de desconto em todo o site", nomeben: "Loja X",
     descricao: "O participante ganha 20% de desconto em toda a loja virtual do parceiro.",
     modo: "1. Acesse pelo link; 2. Escolha os produtos; 3. Use o código no carrinho.",
-    resgate: "https://loja.example/resgate", vigencia: "01/01 a 31/03", regras: "Nenhuma",
+    imagem: "Logo enviado por e-mail.", resgate: "https://loja.example/resgate", vigencia: "01/01 a 31/03", regras: "Nenhuma",
+    ...over,
+  },
+});
+
+// Briefing válido do tipo "ajuste": tem pergunta que aceita anexo ("evidencias"), ao contrário do bucket.
+const Q_ANEXO = "evidencias";
+const validAjuste = (over = {}) => ({
+  tipo: "ajuste",
+  respostas: {
+    solicitante: "Ana Autora", cliente: "BTB", projId: "btb", contato: "Maria Souza - maria@cliente.com",
+    limite: addDays(20), titulo: "Ajuste no extrato", prioridade: "Média",
+    oque: "Trocar o texto do botão de resgate na tela de extrato para deixar mais claro.",
+    onde: "Tela de extrato", motivo: "Os participantes não entendem o texto atual do botão.",
+    atual: "O botão diz Resgatar e confunde quem quer só consultar.", esperado: "O botão deve dizer Resgatar prêmio.",
+    regras: "Nenhuma", erro: "Não",
     ...over,
   },
 });
@@ -138,4 +154,4 @@ const addDays = (n) => {
   return d.toISOString().slice(0, 10);
 };
 
-module.exports = { startPortal, validBucket, validBeneficio, PNG, API_KEY, YODA_ID, addDays };
+module.exports = { startPortal, validAjuste, Q_ANEXO, validBucket, validBeneficio, PNG, API_KEY, YODA_ID, addDays };

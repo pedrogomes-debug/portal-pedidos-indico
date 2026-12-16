@@ -29,6 +29,11 @@ const config = {
   briefingProjectId: process.env.PAPERCLIP_BRIEFING_PROJECT_ID || "",
   syncIntervalMs: Number(process.env.BRIEFING_SYNC_INTERVAL_MS || 300000),
   mailNotifyAuthor: process.env.MAIL_NOTIFY_AUTHOR === "true",
+  // Análise pelo Claude (opcional): sem a chave a análise fica escondida e as rotas respondem 503.
+  anthropicApiKey: process.env.ANTHROPIC_API_KEY || "",
+  anthropicBaseUrl: process.env.ANTHROPIC_BASE_URL || "",
+  iaModel: process.env.IA_MODEL || "claude-opus-5-5",
+  iaLimiteHora: Number(process.env.IA_LIMITE_HORA || 20),
   writeLimit: Number(process.env.BRIEFING_WRITE_LIMIT || 120),
   authLinkLimit: Number(process.env.AUTH_LINK_LIMIT || 5),
   // Ligar só com proxy reverso/tunnel na frente: os limites passam a usar o IP real do cliente.
@@ -297,9 +302,11 @@ function serveStatic(res, urlPath) {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     return res.end("Não encontrado");
   }
-  const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".ttf": "font/ttf" };
+  const types = { ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".ttf": "font/ttf" };
+  const download = path.extname(full) === ".xlsx" ? { "Content-Disposition": 'attachment; filename="Modelo - Campos do formulario (LP).xlsx"' } : {};
   res.writeHead(200, {
-    "Content-Type": `${types[path.extname(full)] || "application/octet-stream"}${[".png", ".ttf"].includes(path.extname(full)) ? "" : "; charset=utf-8"}`,
+    ...download,
+    "Content-Type": `${types[path.extname(full)] || "application/octet-stream"}${[".png", ".ttf", ".xlsx"].includes(path.extname(full)) ? "" : "; charset=utf-8"}`,
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
     "X-Frame-Options": "DENY",
@@ -330,7 +337,8 @@ const yoda = require("./lib/yoda").create({
   buildDoc: briefingViews.renderDocMarkdown,
   filePath: (bid, aid) => path.join(DATA_DIR, "briefing-files", bid, aid),
 });
-const briefings = require("./lib/briefings").create({ store: portalStore, auth: portalAuth, mailer: portalMailer, yoda, config, HttpError, sendJson, projetos: briefingProjetos });
+const ia = require("./lib/ia").create({ config, HttpError });
+const briefings = require("./lib/briefings").create({ store: portalStore, auth: portalAuth, mailer: portalMailer, yoda, config, HttpError, sendJson, projetos: briefingProjetos, ia });
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://portal.local");

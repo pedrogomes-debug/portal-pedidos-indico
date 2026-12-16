@@ -17,7 +17,7 @@ describe("achados das revisões", () => {
   let portal, ana, po;
   const issues = () => Object.values(portal.mock.state.issues).filter((i) => String(i.title).startsWith("[Briefing"));
   const post = (c, url, json) => c.request("POST", url, { json });
-  const paraYoda = (id) => post(po, `/api/po/briefings/${id}/aprovar`, { responsavel: { tipo: "yoda" }, inicio: addDays(1), prazo: addDays(7) });
+  const paraYoda = (id) => post(po, `/api/po/briefings/${id}/aprovar`, { responsavel: { tipo: "yoda" }, equipe: "criacao", inicio: addDays(1), prazo: addDays(7) });
 
   async function enviado(over) {
     const c = await ana.request("POST", "/api/briefings", { json: validBucket(over) });
@@ -131,7 +131,7 @@ describe("SMTP travado", () => {
     try {
       const po2 = portal.client(poCookie);
       const t0 = Date.now();
-      const r = await po2.request("POST", `/api/po/briefings/${c.body.id}/aprovar`, { json: { responsavel: { tipo: "funcionario", funcionarioId: f.id }, inicio: addDays(1), prazo: addDays(4) } });
+      const r = await po2.request("POST", `/api/po/briefings/${c.body.id}/aprovar`, { json: { responsavel: { tipo: "funcionario", funcionarioId: f.id }, equipe: "criacao", inicio: addDays(1), prazo: addDays(4) } });
       const took = Date.now() - t0;
       assert.equal(r.status, 200, r.text);
       assert.equal(r.body.estado, "aprovado");

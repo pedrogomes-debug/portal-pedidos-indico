@@ -1,10 +1,10 @@
 /*
- * Testes da decisão do PO: aprovar (início, prazo, responsável), recusar com motivo, correção e
+ * Testes da decisão do PO: aprovar (equipe, início, prazo, responsável), pedir ajustes, correção e
  * reenvio, lista de funcionários, e-mail ao funcionário e "Meus briefings".
  */
 const { test, before, after, describe } = require("node:test");
 const assert = require("node:assert/strict");
-const { startPortal, validBucket, PNG, addDays } = require("./helpers");
+const { startPortal, validBucket, validAjuste, Q_ANEXO, PNG, addDays } = require("./helpers");
 
 const PO = "patrick.ueda@indico.net.br";
 
@@ -22,14 +22,14 @@ describe("aprovação, recusa e funcionários", () => {
   after(async () => { await portal.stop(); });
 
   async function enviado(over, files = []) {
-    const c = await ana.request("POST", "/api/briefings", { json: validBucket(over) });
+    const c = await ana.request("POST", "/api/briefings", { json: files.length ? validAjuste(over) : validBucket(over) });
     assert.equal(c.status, 201, c.text);
-    for (const f of files) await ana.request("POST", `/api/briefings/${c.body.id}/anexos?name=${f}`, { raw: PNG });
+    for (const f of files) await ana.request("POST", `/api/briefings/${c.body.id}/anexos?pergunta=${Q_ANEXO}&name=${f}`, { raw: PNG });
     assert.equal((await ana.request("POST", `/api/briefings/${c.body.id}/enviar`)).status, 200);
     return c.body.id;
   }
   const aprovar = (id, json) => po.request("POST", `/api/po/briefings/${id}/aprovar`, { json });
-  const direc = (f, over = {}) => ({ responsavel: { tipo: "funcionario", funcionarioId: f.id }, inicio: addDays(1), prazo: addDays(10), ...over });
+  const direc = (f, over = {}) => ({ responsavel: { tipo: "funcionario", funcionarioId: f.id }, equipe: "criacao", inicio: addDays(1), prazo: addDays(10), ...over });
 
   test("lista de funcionários: cadastro, e-mail único e normalizado, desativar", async () => {
     assert.equal(carlosF.email, "carlos@indico.net.br");
@@ -44,6 +44,10 @@ describe("aprovação, recusa e funcionários", () => {
   test("aprovar exige responsável, início e prazo válidos, com prazo depois do início", async () => {
     const id = await enviado();
     assert.equal((await aprovar(id, {})).status, 400);
+    assert.equal((await aprovar(id, direc(carlosF, { equipe: "marketing" }))).status, 400, "equipe desconhecida");
+    assert.equal((await aprovar(id, direc(carlosF, { equipe: undefined }))).status, 400, "equipe obrigatória");
+    assert.equal((await aprovar(id, direc(carlosF, { dataAprovacao: addDays(3) }))).status, 400, "data de aprovação futura");
+    assert.equal((await aprovar(id, direc(carlosF, { resumo: "x".repeat(281) }))).status, 400);
     assert.equal((await aprovar(id, direc(carlosF, { inicio: undefined }))).status, 400);
     assert.equal((await aprovar(id, direc(carlosF, { prazo: "31/12/2026" }))).status, 400);
     assert.equal((await aprovar(id, direc(carlosF, { inicio: "2026-02-30" }))).status, 400);
@@ -102,14 +106,14 @@ describe("aprovação, recusa e funcionários", () => {
     assert.deepEqual(ev.map((e) => [e.por, e.de, e.para]), [["carlos@indico.net.br", "a_fazer", "em_andamento"], ["carlos@indico.net.br", "em_andamento", "concluido"]]);
   });
 
-  test("aprovar ou recusar de novo (fora de 'aguardando') responde 409", async () => {
+  test("aprovar ou reprovar de novo (fora de 'aguardando') responde 409", async () => {
     const id = await enviado();
     assert.equal((await aprovar(id, direc(carlosF))).status, 200);
     assert.equal((await aprovar(id, direc(dianaF))).status, 409);
-    assert.equal((await po.request("POST", `/api/po/briefings/${id}/recusar`, { json: { motivo: "Motivo suficientemente longo" } })).status, 409);
+    assert.equal((await po.request("POST", `/api/po/briefings/${id}/reprovar`, { json: { motivo: "Motivo suficientemente longo" } })).status, 409);
     const id2 = await enviado();
-    assert.equal((await po.request("POST", `/api/po/briefings/${id2}/recusar`, { json: { motivo: "Motivo suficientemente longo" } })).status, 200);
-    assert.equal((await po.request("POST", `/api/po/briefings/${id2}/recusar`, { json: { motivo: "Motivo suficientemente longo" } })).status, 409);
+    assert.equal((await po.request("POST", `/api/po/briefings/${id2}/reprovar`, { json: { motivo: "Motivo suficientemente longo" } })).status, 200);
+    assert.equal((await po.request("POST", `/api/po/briefings/${id2}/reprovar`, { json: { motivo: "Motivo suficientemente longo" } })).status, 409);
     assert.equal((await aprovar(id2, direc(carlosF))).status, 409);
   });
 
@@ -119,26 +123,24 @@ describe("aprovação, recusa e funcionários", () => {
     assert.deepEqual(rs.map((r) => r.status).sort(), [200, 409]);
   });
 
-  test("recusa exige motivo; o autor vê o motivo, corrige e reenvia (versão 2 na fila)", async () => {
-    const id = await enviado({ titulo: "bucket-recusado" });
-    const recusar = (motivo) => po.request("POST", `/api/po/briefings/${id}/recusar`, { json: { motivo } });
-    assert.equal((await recusar(undefined)).status, 400);
-    assert.equal((await recusar("   ")).status, 400);
-    assert.equal((await recusar("curto")).status, 400);
-    assert.equal((await recusar("x".repeat(2001))).status, 400);
+  test("pedir ajustes exige comentário ou ajuste; o autor vê, corrige e reenvia (versão 2 na fila)", async () => {
+    const id = await enviado({ titulo: "bucket-ajustes" });
+    const pedir = (json) => po.request("POST", `/api/po/briefings/${id}/pedir-ajustes`, { json });
+    assert.equal((await pedir({})).status, 400);
+    assert.equal((await pedir({ comentario: "   " })).status, 400);
+    assert.equal((await pedir({ ajustes: [{ campo: "inexistente", texto: "x" }] })).status, 400);
+    assert.equal((await pedir({ ajustes: [{ campo: "funcao", texto: "" }] })).status, 400);
     assert.equal((await po.request("GET", `/api/briefings/${id}`)).body.estado, "aguardando_aprovacao");
 
-    const motivo = "Faltou informar quem aprova o acesso ao bucket.";
-    const r = await recusar(motivo);
+    const r = await pedir({ comentario: "Faltou detalhar o acesso.", ajustes: [{ campo: "funcao", texto: "Explique melhor para que serve." }] });
     assert.equal(r.status, 200);
-    assert.equal(r.body.estado, "recusado");
+    assert.equal(r.body.estado, "ajustes_solicitados");
 
     const mine = (await ana.request("GET", "/api/briefings/meus")).body.items.find((b) => b.id === id);
-    assert.equal(mine.estado, "recusado");
-    assert.equal(mine.motivoRecusa, motivo);
+    assert.equal(mine.estado, "ajustes_solicitados");
+    assert.equal(mine.ajustesPedidos.ajustes[0].campo, "funcao");
     assert.ok(!(await po.request("GET", "/api/po/briefings")).body.items.some((b) => b.id === id), "saiu da fila");
 
-    // corrigir e reenviar
     const novo = validBucket({ titulo: "bucket-corrigido", funcao: "Guardar as bases do cliente. Aprovação do acesso feita pelo gerente de projeto." }).respostas;
     assert.equal((await ana.request("PUT", `/api/briefings/${id}`, { json: { respostas: novo } })).status, 200);
     const sent = await ana.request("POST", `/api/briefings/${id}/enviar`);
@@ -147,20 +149,18 @@ describe("aprovação, recusa e funcionários", () => {
     assert.equal(sent.body.estado, "aguardando_aprovacao");
     const fila = (await po.request("GET", "/api/po/briefings")).body.items.find((b) => b.id === id);
     assert.equal(fila.versao, 2);
-    assert.equal(fila.titulo, "bucket-corrigido");
+    assert.equal(fila.reenviado, true);
     const d = await po.request("GET", `/api/briefings/${id}`);
     assert.equal(d.body.versoesAnteriores.length, 1);
-    assert.equal(d.body.versoesAnteriores[0].versao, 1);
-    assert.match(d.body.versoesAnteriores[0].documentoHtml, /bucket-recusado/);
-    assert.deepEqual(d.body.decisoes.map((x) => [x.versao, x.resultado]), [[1, "recusado"]]);
-    // e pode ser aprovado agora
+    assert.match(d.body.versoesAnteriores[0].documentoHtml, /bucket-ajustes/);
+    assert.deepEqual(d.body.decisoes.map((x) => [x.versao, x.resultado]), [[1, "ajustes"]]);
     assert.equal((await aprovar(id, direc(carlosF))).status, 200);
   });
 
-  test("recusado: anexos reabrem para o autor", async () => {
-    const id = await enviado();
-    await po.request("POST", `/api/po/briefings/${id}/recusar`, { json: { motivo: "Precisa anexar o manual da marca." } });
-    assert.equal((await ana.request("POST", `/api/briefings/${id}/anexos?name=manual.png`, { raw: PNG })).status, 201);
+  test("ajustes solicitados: anexos reabrem para o autor", async () => {
+    const id = await enviado({}, ["antes.png"]);
+    await po.request("POST", `/api/po/briefings/${id}/pedir-ajustes`, { json: { comentario: "Precisa anexar o manual da marca." } });
+    assert.equal((await ana.request("POST", `/api/briefings/${id}/anexos?name=manual.png&pergunta=${Q_ANEXO}`, { raw: PNG })).status, 201);
   });
 
   test("funcionário desativado não pode ser escolhido, mas continua nos briefings antigos", async () => {
@@ -205,7 +205,7 @@ describe("falha no envio de e-mail", () => {
 
   test("a aprovação continua valendo e o erro fica gravado para o PO reenviar", async () => {
     const poB = b.client(po.cookie);
-    const r = await poB.request("POST", `/api/po/briefings/${id}/aprovar`, { json: { responsavel: { tipo: "funcionario", funcionarioId: carlosF.id }, inicio: addDays(1), prazo: addDays(5) } });
+    const r = await poB.request("POST", `/api/po/briefings/${id}/aprovar`, { json: { responsavel: { tipo: "funcionario", funcionarioId: carlosF.id }, equipe: "criacao", inicio: addDays(1), prazo: addDays(5) } });
     assert.equal(r.status, 200, r.text);
     assert.equal(r.body.estado, "aprovado");
     assert.equal(r.body.notificacao.enviadoEm, null);

@@ -12,6 +12,7 @@
     "postinstall": "node scripts/copy-fonts.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/montserrat": "^5.3.1",
     "nodemailer": "^10.6.4"

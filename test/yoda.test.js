@@ -7,7 +7,7 @@ const { test, before, after, describe } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { startPortal, validBucket, PNG, API_KEY, YODA_ID, addDays } = require("./helpers");
+const { startPortal, validBucket, validAjuste, Q_ANEXO, PNG, API_KEY, YODA_ID, addDays } = require("./helpers");
 const { PRIORITY, STATUS_TO_ANDAMENTO } = require("../lib/yoda");
 
 const PO = "patrick.ueda@indico.net.br";
@@ -29,12 +29,12 @@ describe("integração com o Yoda", () => {
   const post = async (c, url, json) => { const r = await c.request("POST", url, { json }); seen.push(r.text); return r; };
 
   async function enviado(over, files = []) {
-    const c = await ana.request("POST", "/api/briefings", { json: validBucket(over) });
-    for (const f of files) await ana.request("POST", `/api/briefings/${c.body.id}/anexos?name=${f}`, { raw: PNG });
+    const c = await ana.request("POST", "/api/briefings", { json: files.length ? validAjuste(over) : validBucket(over) });
+    for (const f of files) await ana.request("POST", `/api/briefings/${c.body.id}/anexos?pergunta=${Q_ANEXO}&name=${f}`, { raw: PNG });
     await ana.request("POST", `/api/briefings/${c.body.id}/enviar`);
     return c.body;
   }
-  const paraYoda = (id, over = {}) => post(po, `/api/po/briefings/${id}/aprovar`, { responsavel: { tipo: "yoda" }, inicio: addDays(1), prazo: addDays(7), ...over });
+  const paraYoda = (id, over = {}) => post(po, `/api/po/briefings/${id}/aprovar`, { responsavel: { tipo: "yoda" }, equipe: "criacao", inicio: addDays(1), prazo: addDays(7), ...over });
   const issueOf = (detail) => portal.mock.state.issues[detail.body.paperclip.issueId];
   const rewriteSync = (id, iso) => {
     const file = path.join(portal.dataDir, "briefings.json");
@@ -60,8 +60,8 @@ describe("integração com o Yoda", () => {
     assert.equal(issue.title, `[Briefing ${b.protocolo}] bucket-para-o-yoda`);
     assert.match(issue.description, /Início:\*\* 2031-03-04/);
     assert.match(issue.description, /Prazo:\*\* 2031-03-20/);
-    assert.match(issue.description, /Função do bucket/);
-    assert.match(issue.description, /Guardar as bases enviadas pelo cliente/);
+    assert.match(issue.description, /Trocar o texto do botão/);
+    assert.match(issue.description, /a\.png\nb\.png/, "anexos listados na pergunta");
     assert.match(issue.description, new RegExp(`/po#/b/${b.id}`));
     const atts = portal.mock.state.attachments[issue.id];
     assert.deepEqual(atts.map((a) => a.originalFilename).sort(), ["a.png", "b.png"]);
@@ -169,7 +169,7 @@ describe("integração com o Yoda", () => {
     assert.deepEqual(PRIORITY, { Baixa: "low", Média: "medium", Alta: "high", Crítica: "critical" });
     // briefing de funcionário não tem tentar/sincronizar
     const c = await enviado({ titulo: "de-funcionario" });
-    await post(po, `/api/po/briefings/${c.id}/aprovar`, { responsavel: { tipo: "funcionario", funcionarioId: carlosF.id }, inicio: addDays(1), prazo: addDays(4) });
+    await post(po, `/api/po/briefings/${c.id}/aprovar`, { responsavel: { tipo: "funcionario", funcionarioId: carlosF.id }, equipe: "criacao", inicio: addDays(1), prazo: addDays(4) });
     assert.equal((await post(po, `/api/po/briefings/${c.id}/yoda/tentar`)).status, 409);
     assert.equal((await post(po, `/api/po/briefings/${c.id}/sincronizar`)).status, 409);
   });
@@ -202,7 +202,7 @@ describe("consulta periódica", () => {
   test("o portal atualiza sozinho o andamento dos briefings do Yoda em até um ciclo", async () => {
     const c = await ana.request("POST", "/api/briefings", { json: validBucket() });
     await ana.request("POST", `/api/briefings/${c.body.id}/enviar`);
-    await po.request("POST", `/api/po/briefings/${c.body.id}/aprovar`, { json: { responsavel: { tipo: "yoda" }, inicio: addDays(1), prazo: addDays(5) } });
+    await po.request("POST", `/api/po/briefings/${c.body.id}/aprovar`, { json: { responsavel: { tipo: "yoda" }, equipe: "criacao", inicio: addDays(1), prazo: addDays(5) } });
     const issue = Object.values(portal.mock.state.issues).find((i) => String(i.title).startsWith("[Briefing"));
     await fetch(`http://localhost:${portal.mock.port}/__set-status`, { method: "POST", body: JSON.stringify({ id: issue.id, status: "done" }) });
     const file = path.join(portal.dataDir, "briefings.json");

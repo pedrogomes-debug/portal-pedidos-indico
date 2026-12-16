@@ -25,7 +25,7 @@ describe("gantt", () => {
     await ana.request("POST", `/api/briefings/${c.body.id}/enviar`);
     return c.body.id;
   }
-  const aprovar = (id, responsavel, inicio, prazo) => po.request("POST", `/api/po/briefings/${id}/aprovar`, { json: { responsavel, inicio, prazo } });
+  const aprovar = (id, responsavel, inicio, prazo) => po.request("POST", `/api/po/briefings/${id}/aprovar`, { json: { responsavel, equipe: "criacao", inicio, prazo } });
   const gantt = (q = "") => po.request("GET", `/api/po/gantt${q}`);
 
   test("sem briefings: lista vazia com data de hoje e filtros", async () => {
@@ -44,7 +44,7 @@ describe("gantt", () => {
     ids.yoda = await enviado(validBucket({ titulo: "do-yoda" }));
     ids.fila = await enviado(validBucket({ titulo: "ainda-na-fila" }));
     ids.recusado = await enviado(validBucket({ titulo: "recusado" }));
-    await po.request("POST", `/api/po/briefings/${ids.recusado}/recusar`, { json: { motivo: "Motivo da recusa com tamanho ok." } });
+    await po.request("POST", `/api/po/briefings/${ids.recusado}/reprovar`, { json: { motivo: "Motivo da recusa com tamanho ok." } });
     const c = { tipo: "funcionario", funcionarioId: carlosF.id };
     assert.equal((await aprovar(ids.atrasado, c, addDays(-10), addDays(-3))).status, 200);
     assert.equal((await aprovar(ids.concluidoVencido, c, addDays(-10), addDays(-3))).status, 200);

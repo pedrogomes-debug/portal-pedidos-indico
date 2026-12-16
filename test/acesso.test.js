@@ -78,7 +78,7 @@ describe("acesso", () => {
     const outsiderDomainPO = await portal.login("outro.po@indico.net.br");
     for (const c of [ana, outsiderDomainPO]) {
       for (const [m, p, json] of [["GET", "/api/po/briefings"], ["GET", "/api/po/gantt"], ["GET", "/api/po/funcionarios"], ["POST", "/api/po/funcionarios", { nome: "X", email: "x@indico.net.br" }],
-        ["POST", "/api/po/briefings/11111111-1111-4111-8111-111111111111/aprovar", {}], ["POST", "/api/po/briefings/11111111-1111-4111-8111-111111111111/recusar", { motivo: "motivo qualquer longo" }]]) {
+        ["POST", "/api/po/briefings/11111111-1111-4111-8111-111111111111/aprovar", {}], ["POST", "/api/po/briefings/11111111-1111-4111-8111-111111111111/reprovar", { motivo: "motivo qualquer longo" }], ["POST", "/api/po/briefings/11111111-1111-4111-8111-111111111111/pedir-ajustes", { comentario: "x" }], ["GET", "/api/po/kanban"], ["POST", "/api/briefing/projetos", { nome: "Novo" }]]) {
         assert.equal((await c.request(m, p, { json })).status, 403, `${m} ${p}`);
       }
     }
