@@ -1,0 +1,19 @@
+{
+  "name": "portal-de-pedidos",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Portal de Pedidos e Portal do PO (briefings) da Indico",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js",
+    "postinstall": "node scripts/copy-fonts.js"
+  },
+  "dependencies": {
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/montserrat": "^5.3.1",
+    "nodemailer": "^10.6.4"
+  }
+}
