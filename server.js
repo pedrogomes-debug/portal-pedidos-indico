@@ -68,10 +68,12 @@ const config = {
   },
 };
 
+// O Hub sobe mesmo sem o Paperclip: login, convites e administração não dependem dele. Só as
+// chamadas ao Paperclip (Pedidos ao Yoda, tarefas dos briefings) respondem 503 até a configuração entrar.
 const missing = ["apiKey", "companyId", "yodaAgentId"].filter((k) => !config[k]);
-if (missing.length) {
-  console.error(`Configuração incompleta: ${missing.join(", ")}. Veja .env.example.`);
-  process.exit(1);
+const paperclipConfigurado = missing.length === 0;
+if (!paperclipConfigurado) {
+  console.warn(`Paperclip não configurado (falta ${missing.join(", ")}; veja .env.example): Pedidos ao Yoda e tarefas dos briefings ficam indisponíveis até isso entrar no .env.`);
 }
 if (process.env.PORTAL_ACCESS_CODE) console.warn("PORTAL_ACCESS_CODE não é mais usado: os Pedidos ao Yoda agora exigem login no Indico Hub.");
 
@@ -117,6 +119,7 @@ function safeEqual(a, b) {
 // ---------- Paperclip client ----------
 
 async function paperclip(method, apiPath, body) {
+  if (!paperclipConfigurado) throw new HttpError(503, "O Paperclip ainda não está configurado neste Hub. Avise a administração.");
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
   let res;
   try {
@@ -144,6 +147,7 @@ async function paperclip(method, apiPath, body) {
 
 // Binary download from Paperclip (used for deliverables). Only called with validated IDs.
 async function paperclipRaw(method, apiPath) {
+  if (!paperclipConfigurado) throw new HttpError(503, "O Paperclip ainda não está configurado neste Hub. Avise a administração.");
   let res;
   try {
     res = await fetch(`${config.paperclipUrl}/api${apiPath}`, { method, headers: { Authorization: `Bearer ${config.apiKey}` }, signal: AbortSignal.timeout(30000) });
