@@ -1,5 +1,5 @@
-# Inicia o Portal de Pedidos. Na primeira vez (ou se a chave salva estiver invalida),
-# pede a chave e o codigo de acesso e cria o .env.
+# Inicia o Indico Hub. Na primeira vez (ou se a chave salva estiver invalida),
+# pede a chave do Paperclip e o e-mail do administrador e cria o .env.
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 $envFile = Join-Path $PSScriptRoot ".env"
@@ -34,7 +34,7 @@ function Test-PortalKey($key) {
 $needsSetup = -not (Test-Path $envFile)
 if (-not $needsSetup) {
   $savedKey = Get-EnvValue "PAPERCLIP_PORTAL_API_KEY"
-  if (-not (Get-EnvValue "PORTAL_ACCESS_CODE") -or -not (Test-PortalKey $savedKey)) {
+  if (-not (Get-EnvValue "HUB_ADMIN_EMAIL") -or -not (Test-PortalKey $savedKey)) {
     Write-Host "A chave salva nao funciona. Vamos configurar de novo." -ForegroundColor Yellow
     $needsSetup = $true
   }
@@ -42,10 +42,10 @@ if (-not $needsSetup) {
 
 if ($needsSetup) {
   Write-Host ""
-  Write-Host "Configuracao do Portal de Pedidos" -ForegroundColor Cyan
+  Write-Host "Configuracao do Indico Hub" -ForegroundColor Cyan
   $key = ""
   while (-not $key) {
-    Write-Host "1. No Paperclip, copie a chave de API do agente Portal de Pedidos (botao Copiar ou Ctrl+C)."
+    Write-Host "1. No Paperclip, copie a chave de API do agente do Hub (um agente que NAO seja o Yoda; botao Copiar ou Ctrl+C)."
     Read-Host "2. Volte aqui e aperte Enter (nao precisa colar nada)" | Out-Null
     $candidate = ((Get-Clipboard -Raw) | Out-String).Trim()
     if (Test-PortalKey $candidate) {
@@ -53,45 +53,55 @@ if ($needsSetup) {
       Set-Clipboard -Value " "
       Write-Host "Chave conferida com o Paperclip." -ForegroundColor Green
     } else {
-      Write-Host "O que esta copiado nao e uma chave valida do Portal de Pedidos. Copie a chave de novo e tente outra vez." -ForegroundColor Red
+      Write-Host "O que esta copiado nao e uma chave valida do Paperclip. Copie a chave de novo e tente outra vez." -ForegroundColor Red
       Write-Host "(Se voce nao tem mais a chave, crie uma nova na pagina de chaves de API do agente.)"
     }
   }
-  $code = Get-EnvValue "PORTAL_ACCESS_CODE"
-  if ($code) {
-    $answer = (Read-Host "Manter o codigo de acesso atual dos colaboradores? (S/n)").Trim()
-    if ($answer -match "^[nN]") { $code = "" }
+  $adminEmail = Get-EnvValue "HUB_ADMIN_EMAIL"
+  if ($adminEmail) {
+    $answer = (Read-Host "Manter $adminEmail como administrador do Hub? (S/n)").Trim()
+    if ($answer -match "^[nN]") { $adminEmail = "" }
   }
-  while (-not $code) {
-    $code = (Read-Host "Escolha o codigo de acesso que seus colaboradores vao digitar").Trim()
+  while (-not ($adminEmail -match "^[^@\s]+@[^@\s]+\.[^@\s]+$")) {
+    $adminEmail = (Read-Host "Seu e-mail (voce sera o administrador do Hub e recebera o convite para criar a senha)").Trim().ToLower()
+  }
+  $adminName = (Read-Host "Seu nome (opcional)").Trim()
+  # Mantem o que ja estava configurado no .env antigo.
+  $keep = @{}
+  foreach ($k in "PAPERCLIP_COMPANY_ID","YODA_AGENT_ID","PAPERCLIP_URL","PO_EMAIL","PO_NAME","DISPARADOR_URL","DISPARADOR_API_KEY","DISPARADOR_AUTH","DISPARADOR_FROM","PORTAL_PUBLIC_URL","TRUST_PROXY") {
+    $v = Get-EnvValue $k; if ($v) { $keep[$k] = $v }
   }
   $lines = Get-Content (Join-Path $PSScriptRoot ".env.example") -Encoding UTF8 | ForEach-Object {
     if ($_ -match '^PAPERCLIP_PORTAL_API_KEY=') { "PAPERCLIP_PORTAL_API_KEY=$key" }
-    elseif ($_ -match '^PORTAL_ACCESS_CODE=') { "PORTAL_ACCESS_CODE=$code" }
+    elseif ($_ -match '^HUB_ADMIN_EMAIL=') { "HUB_ADMIN_EMAIL=$adminEmail" }
+    elseif ($_ -match '^HUB_ADMIN_NAME=') { "HUB_ADMIN_NAME=$adminName" }
+    elseif ($_ -match '^([A-Z_]+)=' -and $keep.ContainsKey($Matches[1])) { "$($Matches[1])=$($keep[$Matches[1]])" }
     else { $_ }
   }
+  Write-Host ""
+  Write-Host "Depois de subir, preencha no .env o PAPERCLIP_COMPANY_ID e o YODA_AGENT_ID (se ainda nao estiverem) e DISPARADOR_URL/DISPARADOR_API_KEY para os e-mails sairem pelo disparador Indico." -ForegroundColor Yellow
   [IO.File]::WriteAllLines($envFile, $lines, (New-Object Text.UTF8Encoding $false))
   Write-Host "Configuracao salva. Para refazer, apague o arquivo .env desta pasta." -ForegroundColor Green
 }
 
-# Se um portal antigo ainda estiver aberto, fecha para usar a configuracao nova.
+# Se um Hub antigo ainda estiver aberto, fecha para usar a configuracao nova.
 $old = Get-NetTCPConnection -LocalPort 3200 -State Listen -ErrorAction SilentlyContinue |
   ForEach-Object { Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue } |
   Where-Object { $_.ProcessName -eq "node" }
 if ($old) {
-  Write-Host "Fechando o portal que estava aberto..." -ForegroundColor Yellow
+  Write-Host "Fechando o Hub que estava aberto..." -ForegroundColor Yellow
   $old | Stop-Process -Force
   Start-Sleep 1
 }
 
-# Dependencias (so o nodemailer, para os e-mails do Portal do PO). Instala na primeira vez.
+# Dependencias (nodemailer, para e-mails por SMTP, e as fontes). Instala na primeira vez.
 if (-not (Test-Path (Join-Path $PSScriptRoot "node_modules"))) {
   Write-Host "Instalando dependencias (primeira vez)..." -ForegroundColor Cyan
   npm ci --omit=dev
-  if ($LASTEXITCODE -ne 0) { Write-Host "Nao foi possivel instalar as dependencias. O portal sobe, mas os e-mails reais ficam desligados." -ForegroundColor Yellow }
+  if ($LASTEXITCODE -ne 0) { Write-Host "Nao foi possivel instalar as dependencias. O Hub sobe, mas os e-mails por SMTP ficam desligados." -ForegroundColor Yellow }
 }
 
 Start-Job { Start-Sleep 2; Start-Process "http://localhost:3200" } | Out-Null
-Write-Host "Deixe esta janela aberta enquanto o portal estiver em uso." -ForegroundColor Yellow
+Write-Host "Deixe esta janela aberta enquanto o Hub estiver em uso. Sem e-mail configurado, o link do seu convite aparece aqui embaixo." -ForegroundColor Yellow
 node server.js
-Read-Host "O portal parou. Pressione Enter para sair"
+Read-Host "O Hub parou. Pressione Enter para sair"

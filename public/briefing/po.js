@@ -16,7 +16,7 @@
 
   if (!me.papeis.includes("po")) {
     document.getElementById("title").textContent = "Acesso restrito";
-    app.innerHTML = '<div class="card"><p>Esta área é só para o PO. Se você precisa de acesso, fale com o PO.</p><a class="btn" href="/briefing">Ir para o formulário de briefing</a></div>';
+    app.innerHTML = '<div class="card"><p>Esta área é só para quem tem a ferramenta Portal do PO. Se você precisa de acesso, peça ao administrador do Indico Hub.</p><a class="btn" href="/">Voltar ao Hub</a></div>';
     return;
   }
 
@@ -137,8 +137,8 @@
     const active = funcs.filter((f) => f.ativo);
     return `<div class="card"><h2>Aprovar e direcionar</h2>
       <div class="form-grid"><div><label for="eq">Equipe</label><select id="eq"><option value="">Escolha</option>${eqOpts("")}</select></div>
-      <div><label for="resp">Responsável</label><select id="resp"><option value="">Escolha</option><option value="yoda">Yoda (IA) — cria uma tarefa no Paperclip</option>${active.length ? `<optgroup label="Funcionários">${active.map((f) => `<option value="${f.id}" data-eq="${esc(f.equipe || "")}">${esc(f.nome)}${f.equipe ? ` · ${esc(f.equipe === "criacao" ? "Criação" : "Desenvolvimento")}` : ""} (${esc(f.email)})</option>`).join("")}</optgroup>` : ""}</select></div></div>
-      ${active.length ? "" : '<p class="small mute">Nenhum funcionário cadastrado. <a href="#/funcionarios">Cadastrar funcionários</a>.</p>'}
+      <div><label for="resp">Responsável</label><select id="resp"><option value="">Escolha</option><option value="yoda">Yoda (IA) — cria uma tarefa no Paperclip</option>${active.length ? `<optgroup label="Pessoas do Hub">${active.map((f) => `<option value="${f.id}" data-eq="${esc(f.equipe || "")}">${esc(f.nome)}${f.equipe ? ` · ${esc(f.equipe === "criacao" ? "Criação" : "Desenvolvimento")}` : ""} (${esc(f.email)})</option>`).join("")}</optgroup>` : ""}</select></div></div>
+      ${active.length ? "" : '<p class="small mute">Nenhuma pessoa ativa no Hub além de você. <a href="/admin">Convidar pessoas</a>.</p>'}
       <div class="form-grid"><div><label for="ini">Início</label><input id="ini" type="date" value="${today}"></div><div><label for="prz">Entrega (prazo)</label><input id="prz" type="date"></div>
       <div><label for="dap">Data de aprovação</label><input id="dap" type="date" value="${today}" max="${today}"></div></div>
       <label for="res">Resumo para o Kanban (até 280 caracteres)</label><textarea id="res" maxlength="280" style="min-height:80px">${esc(b.resumoAuto || "")}</textarea>
@@ -173,32 +173,14 @@
     decisao.wire(b, post, act);
   }
 
-  // ---------------------------------------------------------------- funcionários
+  // ---------------------------------------------------------------- pessoas
+  // O cadastro de quem recebe briefings agora é o cadastro de pessoas do Indico Hub (/admin).
   async function vFunc() {
-    setHead("Funcionários", "Lista de quem pode receber briefings. Quem sai da equipe é desativado, não apagado.");
-    app.innerHTML = '<div class="card">Carregando…</div>';
+    setHead("Pessoas", "Quem pode receber briefings são as pessoas do Indico Hub.");
     let items;
     try { items = (await api("GET", "/api/po/funcionarios")).items; } catch (e) { return fail(e); }
-    app.innerHTML = `<div class="card"><table class="grid"><thead><tr><th>Nome</th><th>E-mail</th><th>Equipe</th><th>Situação</th><th></th></tr></thead><tbody>${items.map((f) => `<tr data-id="${f.id}"><td>${esc(f.nome)}</td><td>${esc(f.email)}</td><td>${esc((EQUIPES.find((e) => e[0] === f.equipe) || [, "—"])[1])}</td><td><span class="badge ${f.ativo ? "ok" : ""}">${f.ativo ? "Ativo" : "Desativado"}</span></td><td><button class="sm" data-edit="${f.id}">Editar</button> <button class="sm ${f.ativo ? "danger" : ""}" data-toggle="${f.id}">${f.ativo ? "Desativar" : "Reativar"}</button></td></tr>`).join("") || '<tr><td colspan="5" class="mute">Nenhum funcionário ainda.</td></tr>'}</tbody></table>
-      <h3>Adicionar funcionário</h3><div class="inline-form"><div><label for="fn">Nome</label><input id="fn" maxlength="120"></div><div><label for="fe">E-mail</label><input id="fe" type="email"></div><div><label for="fq">Equipe</label><select id="fq"><option value="">Sem equipe</option>${eqOpts("")}</select></div><button class="go" id="fadd">Adicionar</button></div><div class="err" id="ferr"></div></div>`;
-    const reload = () => vFunc();
-    document.getElementById("fadd").onclick = async () => {
-      try { await api("POST", "/api/po/funcionarios", { nome: document.getElementById("fn").value, email: document.getElementById("fe").value, equipe: document.getElementById("fq").value }); toast("Funcionário adicionado."); reload(); }
-      catch (e) { document.getElementById("ferr").innerHTML = ic("x") + esc(e.message); }
-    };
-    app.querySelectorAll("[data-toggle]").forEach((b) => b.onclick = async () => {
-      const f = items.find((x) => x.id === b.dataset.toggle);
-      try { await api("PATCH", `/api/po/funcionarios/${f.id}`, { ativo: !f.ativo }); reload(); } catch (e) { toast(e.message, 1); }
-    });
-    app.querySelectorAll("[data-edit]").forEach((b) => b.onclick = () => {
-      const f = items.find((x) => x.id === b.dataset.edit);
-      const tr = b.closest("tr");
-      tr.innerHTML = `<td><input value="${esc(f.nome)}" maxlength="120" id="en"></td><td><input type="email" value="${esc(f.email)}" id="ee"></td><td><select id="eeq"><option value="">Sem equipe</option>${eqOpts(f.equipe)}</select></td><td></td><td><button class="go sm" id="esave">Salvar</button> <button class="sm" id="ecancel">Cancelar</button></td>`;
-      document.getElementById("ecancel").onclick = reload;
-      document.getElementById("esave").onclick = async () => {
-        try { await api("PATCH", `/api/po/funcionarios/${f.id}`, { nome: document.getElementById("en").value, email: document.getElementById("ee").value, equipe: document.getElementById("eeq").value }); toast("Dados atualizados."); reload(); } catch (e) { toast(e.message, 1); }
-      };
-    });
+    app.innerHTML = `<div class="card"><p>Convites, acessos e desativação ficam na <b>Administração do Indico Hub</b>${me.admin ? "" : " (peça a um administrador)"}.</p>${me.admin ? '<p><a class="btn go" href="/admin">Abrir a administração</a></p>' : ""}
+      <table class="grid"><thead><tr><th>Nome</th><th>E-mail</th><th>Equipe</th><th>Situação</th></tr></thead><tbody>${items.map((f) => `<tr><td>${esc(f.nome)}</td><td>${esc(f.email)}</td><td>${esc((EQUIPES.find((e) => e[0] === f.equipe) || [, "—"])[1])}</td><td><span class="badge ${f.ativo ? "ok" : ""}">${f.ativo ? "Ativo" : "Desativado"}</span></td></tr>`).join("") || '<tr><td colspan="4" class="mute">Ninguém ainda.</td></tr>'}</tbody></table></div>`;
   }
 
   // Lembra de onde veio, para o "Voltar" do detalhe.

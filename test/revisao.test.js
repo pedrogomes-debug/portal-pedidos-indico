@@ -118,7 +118,7 @@ describe("SMTP travado", () => {
     const mock = first.mock;
     const ana = await first.login("ana@indico.net.br");
     const po = await first.login(PO);
-    const f = (await po.request("POST", "/api/po/funcionarios", { json: { nome: "Carlos Dev", email: "carlos@indico.net.br" } })).body;
+    const f = (await po.request("POST", "/api/admin/usuarios", { json: { nome: "Carlos Dev", email: "carlos@indico.net.br" } })).body;
     const c = await ana.request("POST", "/api/briefings", { json: validBucket({ titulo: "smtp-travado" }) });
     await ana.request("POST", `/api/briefings/${c.body.id}/enviar`);
     const poCookie = po.cookie;

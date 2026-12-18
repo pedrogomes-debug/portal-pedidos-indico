@@ -14,8 +14,8 @@ describe("aprovação, recusa e funcionários", () => {
     portal = await startPortal();
     ana = await portal.login("ana@indico.net.br");
     po = await portal.login(PO);
-    carlosF = (await po.request("POST", "/api/po/funcionarios", { json: { nome: "Carlos Dev", email: "Carlos@indico.net.br" } })).body;
-    dianaF = (await po.request("POST", "/api/po/funcionarios", { json: { nome: "Diana Dev", email: "diana@indico.net.br" } })).body;
+    carlosF = (await po.request("POST", "/api/admin/usuarios", { json: { nome: "Carlos Dev", email: "Carlos@indico.net.br" } })).body;
+    dianaF = (await po.request("POST", "/api/admin/usuarios", { json: { nome: "Diana Dev", email: "diana@indico.net.br" } })).body;
     carlos = await portal.login("carlos@indico.net.br");
     diana = await portal.login("diana@indico.net.br");
   });
@@ -34,11 +34,11 @@ describe("aprovação, recusa e funcionários", () => {
   test("lista de funcionários: cadastro, e-mail único e normalizado, desativar", async () => {
     assert.equal(carlosF.email, "carlos@indico.net.br");
     assert.equal(carlosF.ativo, true);
-    assert.equal((await po.request("POST", "/api/po/funcionarios", { json: { nome: "Outro", email: "CARLOS@indico.net.br" } })).status, 409);
-    assert.equal((await po.request("POST", "/api/po/funcionarios", { json: { nome: "", email: "x@indico.net.br" } })).status, 400);
-    assert.equal((await po.request("POST", "/api/po/funcionarios", { json: { nome: "Sem email", email: "isso-nao-e-email" } })).status, 400);
+    assert.equal((await po.request("POST", "/api/admin/usuarios", { json: { nome: "Outro", email: "CARLOS@indico.net.br" } })).status, 409);
+    assert.equal((await po.request("POST", "/api/admin/usuarios", { json: { nome: "", email: "x@indico.net.br" } })).status, 400);
+    assert.equal((await po.request("POST", "/api/admin/usuarios", { json: { nome: "Sem email", email: "isso-nao-e-email" } })).status, 400);
     const list = await po.request("GET", "/api/po/funcionarios");
-    assert.equal(list.body.items.length, 2);
+    assert.deepEqual(list.body.items.filter((f) => /carlos|diana/.test(f.email)).map((f) => f.nome).sort(), ["Carlos Dev", "Diana Dev"]);
   });
 
   test("aprovar exige responsável, início e prazo válidos, com prazo depois do início", async () => {
@@ -97,7 +97,7 @@ describe("aprovação, recusa e funcionários", () => {
     const set = (c, andamento) => c.request("POST", `/api/meus-briefings/${id}/andamento`, { json: { andamento } });
     assert.equal((await set(carlos, "em_andamento")).body.andamento, "em_andamento");
     assert.equal((await set(diana, "concluido")).status, 404);
-    assert.equal((await set(ana, "concluido")).status, 403, "quem não é funcionário");
+    assert.equal((await set(ana, "concluido")).status, 404, "quem não é a pessoa responsável");
     assert.equal((await set(carlos, "cancelado")).status, 400, "valor fora da lista");
     assert.equal((await set(carlos, "concluido")).body.andamento, "concluido");
     const d = await po.request("GET", `/api/briefings/${id}`);
@@ -166,14 +166,14 @@ describe("aprovação, recusa e funcionários", () => {
   test("funcionário desativado não pode ser escolhido, mas continua nos briefings antigos", async () => {
     const id = await enviado();
     await aprovar(id, direc(dianaF));
-    const off = await po.request("PATCH", `/api/po/funcionarios/${dianaF.id}`, { json: { ativo: false } });
+    const off = await po.request("PATCH", `/api/admin/usuarios/${dianaF.id}`, { json: { ativo: false } });
     assert.equal(off.body.ativo, false);
     const id2 = await enviado();
     assert.equal((await aprovar(id2, direc(dianaF))).status, 400);
     const d = await po.request("GET", `/api/briefings/${id}`);
     assert.equal(d.body.direcionamento.responsavel.nome, "Diana Dev");
-    assert.equal((await diana.request("GET", "/api/meus-briefings")).status, 403, "sessão antiga perde o papel");
-    await po.request("PATCH", `/api/po/funcionarios/${dianaF.id}`, { json: { ativo: true } });
+    assert.equal((await diana.request("GET", "/api/meus-briefings")).status, 401, "a sessão de quem foi desativado cai");
+    await po.request("PATCH", `/api/admin/usuarios/${dianaF.id}`, { json: { ativo: true } });
   });
 
   test("reenviar e-mail grava o resultado; briefing de funcionário fora da lista dá 409", async () => {
@@ -194,7 +194,7 @@ describe("falha no envio de e-mail", () => {
     // Segundo portal na mesma pasta de dados, com SMTP que não conecta: as sessões do primeiro valem aqui.
     a = await startPortal();
     po = await a.login(PO);
-    carlosF = (await po.request("POST", "/api/po/funcionarios", { json: { nome: "Carlos Dev", email: "carlos@indico.net.br" } })).body;
+    carlosF = (await po.request("POST", "/api/admin/usuarios", { json: { nome: "Carlos Dev", email: "carlos@indico.net.br" } })).body;
     const ana = await a.login("ana@indico.net.br");
     const c = await ana.request("POST", "/api/briefings", { json: validBucket() });
     id = c.body.id;

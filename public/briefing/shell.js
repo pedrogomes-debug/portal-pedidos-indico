@@ -1,7 +1,8 @@
 /*
- * Base comum das páginas do Portal do PO (/briefing, /po, /meus-briefings):
- * chamadas à API, login por link, menu lateral por papel, avisos (toast) e formatação.
+ * Base comum das páginas do Indico Briefing e do Portal do PO (/briefing, /po, /meus-briefings):
+ * chamadas à API, sessão do Indico Hub, menu lateral por ferramenta, avisos (toast) e formatação.
  * Nada aqui decide acesso: quem pode ver o quê é decidido no servidor.
+ * Sem sessão, manda para a entrada do Hub (/entrar) e volta para cá depois do login.
  */
 window.PORTAL = (function () {
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -55,18 +56,23 @@ window.PORTAL = (function () {
     tt = setTimeout(() => e.remove(), 7000);
   }
 
-  // ---- menu ----
+  // ---- menu (por ferramenta liberada no Hub) ----
+  const has = (me, id) => (me.ferramentas || []).some((f) => f.id === id);
   function links(me) {
-    const out = [{ sec: "Solicitações" }, { href: "/briefing", label: "Novo briefing", match: (p, h) => p === "/briefing" && !h.startsWith("#/meus") },
-      { href: "/briefing#/meus", label: "Meus envios", match: (p, h) => p === "/briefing" && h.startsWith("#/meus") }];
-    if (me.papeis.includes("funcionario")) out.push({ href: "/meus-briefings", label: "Meus briefings", match: (p) => p === "/meus-briefings" });
+    const out = [{ sec: "Indico Hub" }, { href: "/", label: "Início", match: () => false }];
+    if (me.admin) out.push({ href: "/admin", label: "Administração", match: () => false });
+    if (has(me, "briefing")) {
+      out.push({ sec: "Briefing" }, { href: "/briefing", label: "Novo briefing", match: (p, h) => p === "/briefing" && !h.startsWith("#/meus") },
+        { href: "/briefing#/meus", label: "Meus envios", match: (p, h) => p === "/briefing" && h.startsWith("#/meus") });
+    }
+    out.push({ sec: "Minhas demandas" }, { href: "/meus-briefings", label: "Briefings para mim", match: (p) => p === "/meus-briefings" });
     if (me.papeis.includes("po")) {
       out.push({ sec: "PO" }, { href: "/po#/fila", label: "Fila do PO", match: (p, h) => p === "/po" && (h === "" || h.startsWith("#/fila") || h.startsWith("#/b/")) },
         { href: "/po#/kanban", label: "Kanban", match: (p, h) => p === "/po" && h.startsWith("#/kanban") },
         { href: "/po#/gantt", label: "Gantt", match: (p, h) => p === "/po" && h.startsWith("#/gantt") },
-        { href: "/po#/funcionarios", label: "Funcionários", match: (p, h) => p === "/po" && h.startsWith("#/funcionarios") });
+        { href: "/po#/funcionarios", label: "Pessoas", match: (p, h) => p === "/po" && h.startsWith("#/funcionarios") });
     }
-    out.push({ sec: "Portal" }, { href: "/", label: "Pedidos ao Yoda", match: () => false });
+    if (has(me, "pedidos")) out.push({ sec: "Yoda" }, { href: "/pedidos", label: "Pedidos ao Yoda", match: () => false });
     return out;
   }
 
@@ -82,39 +88,16 @@ window.PORTAL = (function () {
     if (foot) foot.textContent = `${me.nome} · ${me.email}`;
     for (const id of ["logout", "logout-m"]) {
       const b = document.getElementById(id);
-      if (b) b.onclick = async () => { try { await api("POST", "/api/auth/sair"); } catch (e) { /* já saiu */ } location.href = "/briefing"; };
+      if (b) b.onclick = async () => { try { await api("POST", "/api/auth/sair"); } catch (e) { /* já saiu */ } location.href = "/entrar"; };
     }
   }
 
-  // ---- login ----
-  function showLogin(app, page) {
-    document.getElementById("title").textContent = "Entrar";
-    const lead = document.getElementById("lead");
-    if (lead) lead.hidden = true;
-    const expired = new URLSearchParams(location.search).get("login") === "expirado";
-    app.innerHTML = `<div class="card login"><h2>Entre com o seu e-mail</h2>
-      <p class="mute">Enviamos um link de acesso para o seu e-mail. Não precisa de senha.</p>
-      ${expired ? `<div class="pend warning" role="alert"><span class="ic">${ic("warn")}</span><div class="bd"><b>O link venceu ou já foi usado.</b> Peça um novo abaixo.</div></div>` : ""}
-      <label for="em">E-mail</label><input id="em" type="email" autocomplete="email" placeholder="voce@indico.net.br">
-      <div class="err" id="err"></div><div class="status" id="stt"></div>
-      <div class="nav"><button class="go" id="send">Enviar link de acesso</button></div></div>`;
-    const em = document.getElementById("em");
-    const send = async () => {
-      const b = document.getElementById("send");
-      document.getElementById("err").textContent = "";
-      b.disabled = true;
-      try {
-        const r = await api("POST", "/api/auth/link", { email: em.value.trim(), next: page });
-        document.getElementById("stt").textContent = r.message;
-      } catch (e) { document.getElementById("err").innerHTML = ic("x") + esc(e.message); }
-      b.disabled = false;
-    };
-    document.getElementById("send").onclick = send;
-    em.onkeydown = (e) => { if (e.key === "Enter") send(); };
-    em.focus();
+  // Sem sessão: vai para a entrada do Hub e volta para esta página (com o #/corrigir/<id> do e-mail, se houver).
+  function toLogin() {
+    location.replace(`/entrar?next=${encodeURIComponent(location.pathname + location.hash)}`);
   }
 
-  // Carrega a sessão. Sem sessão, mostra o login e devolve null.
+  // Carrega a sessão. Sem sessão, redireciona para o login e devolve null.
   async function init({ page, title, lead }) {
     const app = document.getElementById("app");
     if (title) document.getElementById("title").textContent = title;
@@ -123,21 +106,19 @@ window.PORTAL = (function () {
     try {
       me = await api("GET", "/api/auth/eu");
     } catch (e) {
-      if (e.status === 401) {
-        // O link do e-mail de ajustes traz #/corrigir/<id>: guarda para voltar depois do login.
-        if (location.hash.startsWith("#/corrigir/")) { try { localStorage.setItem("portal.next_hash", location.hash); } catch (x) { /* sem armazenamento */ } }
-        showLogin(app, page);
-        return null;
-      }
+      if (e.status === 401) { toLogin(); return null; }
       app.innerHTML = `<div class="card">${esc(e.message)}</div>`;
       return null;
     }
     out.me = me;
-    try {
-      const nx = localStorage.getItem("portal.next_hash");
-      if (nx) { localStorage.removeItem("portal.next_hash"); if (page === "/briefing" && !location.hash) location.hash = nx; }
-    } catch (x) { /* sem armazenamento */ }
     renderNav(me);
+    // Esta página pertence a uma ferramenta que a pessoa não tem: avisa e aponta o Hub.
+    const need = { "/briefing": "briefing", "/po": "po" }[page];
+    if (need && !has(me, need)) {
+      document.getElementById("title").textContent = "Sem acesso a esta ferramenta";
+      app.innerHTML = `<div class="card"><p>Você não tem acesso a <b>${esc(need === "po" ? "Portal do PO" : "Indico Briefing")}</b>. Peça ao administrador do Indico Hub para liberar.</p><a class="btn" href="/">Voltar ao Hub</a></div>`;
+      return null;
+    }
     // O PO precisa saber já na entrada que as cópias no Drive não estão sendo feitas.
     if (me.papeis.includes("po") && me.recursos && me.recursos.drive === false) {
       const aviso = document.createElement("div");
