@@ -14,7 +14,7 @@ describe("kanban, gantt por equipe e projetos", () => {
     portal = await startPortal();
     ana = await portal.login("ana@indico.net.br");
     po = await portal.login(PO);
-    carlosF = (await po.request("POST", "/api/po/funcionarios", { json: { nome: "Carlos Dev", email: "carlos@indico.net.br", equipe: "desenvolvimento" } })).body;
+    carlosF = (await po.request("POST", "/api/admin/usuarios", { json: { nome: "Carlos Dev", email: "carlos@indico.net.br", equipe: "desenvolvimento" } })).body;
     carlos = await portal.login("carlos@indico.net.br");
   });
   after(async () => { await portal.stop(); });
@@ -131,10 +131,10 @@ describe("kanban, gantt por equipe e projetos", () => {
   });
 
   test("funcionário tem equipe opcional e válida", async () => {
-    assert.equal((await po.request("POST", "/api/po/funcionarios", { json: { nome: "Zé Sem", email: "ze@indico.net.br", equipe: "marketing" } })).status, 400);
-    const f = await po.request("PATCH", `/api/po/funcionarios/${carlosF.id}`, { json: { equipe: "" } });
+    assert.equal((await po.request("POST", "/api/admin/usuarios", { json: { nome: "Zé Sem", email: "ze@indico.net.br", equipe: "marketing" } })).status, 400);
+    const f = await po.request("PATCH", `/api/admin/usuarios/${carlosF.id}`, { json: { equipe: "" } });
     assert.equal(f.body.equipe, "");
-    await po.request("PATCH", `/api/po/funcionarios/${carlosF.id}`, { json: { equipe: "desenvolvimento" } });
+    await po.request("PATCH", `/api/admin/usuarios/${carlosF.id}`, { json: { equipe: "desenvolvimento" } });
   });
 
   test("projetos: só o PO cria; nome repetido (sem acento/maiúscula) devolve o existente; nomes inválidos 400", async () => {

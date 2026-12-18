@@ -1,9 +1,11 @@
-// Portal de Pedidos — lets human collaborators send task requests to Yoda
-// without a Paperclip login. Zero dependencies (Node 18+).
+// Indico Hub — a plataforma interna da Indico: um login (e-mail e senha, por convite do admin),
+// um lobby em que cada pessoa escolhe a ferramenta que vai usar e acompanha as demandas
+// atribuídas a ela, e uma área de administração em que o admin define quem acessa o quê.
 //
-// The Paperclip API key never leaves this server. Collaborators authenticate
-// with a shared access code, and each request gets a private tracking token
-// so people only see the requests they created.
+// Ferramentas de hoje (lib/ferramentas.js): Indico Briefing (/briefing), Pedidos ao Yoda
+// (/pedidos) e Portal do PO (/po). Zero dependências de produção além do nodemailer opcional.
+//
+// A chave do Paperclip e a chave do disparador de e-mail nunca saem deste servidor.
 
 const http = require("node:http");
 const fs = require("node:fs");
@@ -20,12 +22,15 @@ const config = {
   companyId: process.env.PAPERCLIP_COMPANY_ID || "",
   yodaAgentId: process.env.YODA_AGENT_ID || "",
   projectId: process.env.PAPERCLIP_PROJECT_ID || "",
-  accessCode: process.env.PORTAL_ACCESS_CODE || "",
-  // Portal do PO (briefings)
+  // Indico Hub
   publicUrl: (process.env.PORTAL_PUBLIC_URL || `http://localhost:${Number(process.env.PORT || 3200)}`).replace(/\/+$/, ""),
-  poEmail: (process.env.PO_EMAIL || "patrick.ueda@indico.net.br").trim().toLowerCase(),
-  poName: process.env.PO_NAME || "Patrick Ueda",
-  allowedDomains: (process.env.ALLOWED_EMAIL_DOMAINS || "indico.net.br").split(",").map((d) => d.trim().toLowerCase()).filter(Boolean),
+  hubAdminEmail: (process.env.HUB_ADMIN_EMAIL || "").trim().toLowerCase(),
+  hubAdminName: process.env.HUB_ADMIN_NAME || "",
+  // Opcional: quem é o PO. Se definido, a pessoa ganha a ferramenta "po" na subida (o admin também pode dar pelo /admin).
+  poEmail: (process.env.PO_EMAIL || "").trim().toLowerCase(),
+  poName: process.env.PO_NAME || "",
+  authLimit: Number(process.env.AUTH_LIMIT || process.env.AUTH_LINK_LIMIT || 10),
+  // Briefings
   briefingProjectId: process.env.PAPERCLIP_BRIEFING_PROJECT_ID || "",
   syncIntervalMs: Number(process.env.BRIEFING_SYNC_INTERVAL_MS || 300000),
   mailNotifyAuthor: process.env.MAIL_NOTIFY_AUTHOR === "true",
@@ -42,10 +47,17 @@ const config = {
   googleTokenUrl: process.env.GOOGLE_TOKEN_URL || "", // só para testes
   driveRetryIntervalMs: Number(process.env.DRIVE_RETRY_INTERVAL_MS || 300000),
   writeLimit: Number(process.env.BRIEFING_WRITE_LIMIT || 120),
-  authLinkLimit: Number(process.env.AUTH_LINK_LIMIT || 5),
   // Ligar só com proxy reverso/tunnel na frente: os limites passam a usar o IP real do cliente.
   // Valores: true/N (N proxies que acrescentam ao X-Forwarded-For) ou cloudflare.
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
+  // E-mail: o disparador Indico vence; depois SMTP; sem nada, modo simulado (data/outbox.jsonl).
+  disparador: {
+    url: process.env.DISPARADOR_URL || "",
+    apiKey: process.env.DISPARADOR_API_KEY || "",
+    auth: process.env.DISPARADOR_AUTH || "bearer",
+    from: process.env.DISPARADOR_FROM || "",
+    timeoutMs: Number(process.env.DISPARADOR_TIMEOUT_MS || 10000),
+  },
   smtp: {
     host: process.env.SMTP_HOST || "",
     port: Number(process.env.SMTP_PORT || 465),
@@ -56,11 +68,12 @@ const config = {
   },
 };
 
-const missing = ["apiKey", "companyId", "yodaAgentId", "accessCode"].filter((k) => !config[k]);
+const missing = ["apiKey", "companyId", "yodaAgentId"].filter((k) => !config[k]);
 if (missing.length) {
   console.error(`Configuração incompleta: ${missing.join(", ")}. Veja .env.example.`);
   process.exit(1);
 }
+if (process.env.PORTAL_ACCESS_CODE) console.warn("PORTAL_ACCESS_CODE não é mais usado: os Pedidos ao Yoda agora exigem login no Indico Hub.");
 
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, "data");
 const DATA_FILE = path.join(DATA_DIR, "requests.json");
@@ -76,7 +89,7 @@ const STATUS_LABELS = {
   cancelled: "Cancelado",
 };
 
-// ---------- storage ----------
+// ---------- storage (pedidos ao Yoda) ----------
 
 function loadStore() {
   try {
@@ -168,17 +181,30 @@ async function readJson(req) {
     chunks.push(chunk);
   }
   try {
-    return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+    const v = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+    if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error("shape");
+    return v;
   } catch {
     throw new HttpError(400, "JSON inválido.");
   }
 }
 
+// ---------- Indico Hub: usuários, sessões, ferramentas ----------
+
+const portalStore = require("./lib/store").create(DATA_DIR);
+const portalMailer = require("./lib/mailer").create({ config, dir: DATA_DIR });
+const hubAuth = require("./lib/auth").create({ store: portalStore, config, HttpError });
+const usuarios = require("./lib/usuarios").create({ store: portalStore, auth: hubAuth, mailer: portalMailer, config, HttpError, sendJson, readJson });
+
+// Pedidos ao Yoda: sessão do Hub com a ferramenta "pedidos"; toda escrita passa pela checagem de
+// Origin (CSRF), com Content-Type JSON ou octet-stream (upload).
 function requireAccess(req) {
-  const code = req.headers["x-portal-code"];
-  if (!code || !safeEqual(code, config.accessCode)) {
-    throw new HttpError(401, "Código de acesso inválido.");
+  const session = hubAuth.requireTool(req, "pedidos");
+  if (req.method !== "GET") {
+    const ct = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+    hubAuth.checkWrite(req, { upload: ct === "application/octet-stream" });
   }
+  return session;
 }
 
 function text(value, field, max, required = true) {
@@ -203,22 +229,25 @@ setInterval(() => {
   for (const [ip, times] of hits) if (!times.some((t) => now - t < 10 * 60 * 1000)) hits.delete(ip);
 }, 10 * 60 * 1000).unref();
 
-function findRequest(id, token) {
+// Um pedido é de quem o criou: entra quem está na sessão dona do pedido OU quem tem o token
+// privado (links antigos / "Meus pedidos" guardados no navegador).
+function findRequest(id, token, req) {
   const entry = loadStore().requests[id];
-  if (!entry || !token || !safeEqual(sha256(token), entry.tokenHash)) {
-    throw new HttpError(404, "Pedido não encontrado.");
-  }
-  return entry;
+  if (!entry) throw new HttpError(404, "Pedido não encontrado.");
+  if (token && safeEqual(sha256(token), entry.tokenHash)) return entry;
+  const session = req ? hubAuth.sessionFrom(req) : null;
+  if (session && entry.usuarioId && entry.usuarioId === session.id) return entry;
+  throw new HttpError(404, "Pedido não encontrado.");
 }
 
-// ---------- handlers ----------
+// ---------- handlers (pedidos ao Yoda) ----------
 
 async function createRequest(req, res) {
-  requireAccess(req);
+  const session = requireAccess(req);
   rateLimit(req);
   const body = await readJson(req);
-  const name = text(body.name, "Seu nome", 120);
-  const email = text(body.email, "E-mail", 200, false);
+  const name = text(body.name, "Seu nome", 120, false) || session.nome;
+  const email = text(body.email, "E-mail", 200, false) || session.email;
   const title = text(body.title, "Título", 200);
   const description = text(body.description, "Descrição", 10000);
   const priority = PRIORITIES.has(body.priority) ? body.priority : "medium";
@@ -229,8 +258,8 @@ async function createRequest(req, res) {
       description,
       "",
       "---",
-      `Pedido enviado pelo Portal de Pedidos por **${name}**${email ? ` (${email})` : ""}.`,
-      "Responda nos comentários desta tarefa — a pessoa acompanha as respostas pelo portal.",
+      `Pedido enviado pelo Indico Hub por **${name}**${email ? ` (${email})` : ""}.`,
+      "Responda nos comentários desta tarefa — a pessoa acompanha as respostas pelo Hub.",
     ].join("\n"),
     assigneeAgentId: config.yodaAgentId,
     status: "todo",
@@ -243,8 +272,11 @@ async function createRequest(req, res) {
   store.requests[issue.id] = {
     tokenHash: sha256(token),
     identifier: issue.identifier,
+    title: issue.title,
+    priority,
     name,
     email,
+    usuarioId: session.id,
     createdAt: new Date().toISOString(),
   };
   saveStore(store);
@@ -252,9 +284,19 @@ async function createRequest(req, res) {
   sendJson(res, 201, { id: issue.id, identifier: issue.identifier, title: issue.title, token });
 }
 
+// Pedidos feitos pela pessoa da sessão (em qualquer navegador).
+function listMyRequests(req, res) {
+  const session = requireAccess(req);
+  const items = Object.entries(loadStore().requests)
+    .filter(([, r]) => r.usuarioId === session.id)
+    .map(([id, r]) => ({ id, identifier: r.identifier, title: r.title || r.identifier, priority: r.priority || null, createdAt: r.createdAt }))
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  sendJson(res, 200, { items });
+}
+
 async function getRequest(req, res, id, url) {
   requireAccess(req);
-  const entry = findRequest(id, url.searchParams.get("token"));
+  const entry = findRequest(id, url.searchParams.get("token"), req);
   const [issue, comments, waiting] = await Promise.all([
     paperclip("GET", `/issues/${id}`),
     paperclip("GET", `/issues/${id}/comments`),
@@ -291,7 +333,7 @@ async function getRequest(req, res, id, url) {
 async function addComment(req, res, id, url) {
   requireAccess(req);
   rateLimit(req);
-  const entry = findRequest(id, url.searchParams.get("token"));
+  const entry = findRequest(id, url.searchParams.get("token"), req);
   const body = await readJson(req);
   const message = text(body.message, "Mensagem", 10000);
   await paperclip("POST", `/issues/${id}/comments`, {
@@ -300,10 +342,16 @@ async function addComment(req, res, id, url) {
   sendJson(res, 201, { ok: true });
 }
 
-const PAGES = { "/briefing": "briefing.html", "/po": "po.html", "/meus-briefings": "meus-briefings.html" };
+// Páginas do Hub (lobby, entrada, convite, redefinição e admin) e das ferramentas.
+const PAGES = {
+  "/": "hub.html", "/entrar": "hub.html", "/convite": "hub.html", "/redefinir": "hub.html", "/esqueci": "hub.html",
+  "/admin": "admin.html",
+  "/pedidos": "pedidos.html",
+  "/briefing": "briefing.html", "/po": "po.html", "/meus-briefings": "meus-briefings.html",
+};
 
 function serveStatic(res, urlPath) {
-  const file = urlPath === "/" ? "index.html" : PAGES[urlPath] || urlPath.slice(1);
+  const file = PAGES[urlPath] || urlPath.slice(1);
   const full = path.join(PUBLIC_DIR, file);
   if (!full.startsWith(PUBLIC_DIR + path.sep) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
@@ -330,11 +378,8 @@ const perguntas = require("./perguntas").create({
   paperclip, HttpError, sendJson, requireAccess, rateLimit, findRequest, loadStore, saveStore, config, readJson,
 });
 
-// ---------- Portal do PO (briefings) ----------
+// ---------- Indico Briefing / Portal do PO ----------
 
-const portalStore = require("./lib/store").create(DATA_DIR);
-const portalMailer = require("./lib/mailer").create({ config, dir: DATA_DIR });
-const portalAuth = require("./lib/auth").create({ store: portalStore, mailer: portalMailer, config, HttpError });
 const briefingViews = require("./lib/briefing-views");
 const briefingProjetos = JSON.parse(fs.readFileSync(path.join(__dirname, "config", "briefing-projetos.json"), "utf8"));
 const yoda = require("./lib/yoda").create({
@@ -348,16 +393,21 @@ const ia = require("./lib/ia").create({ config, HttpError });
 const drive = require("./lib/drive").create({
   store: portalStore, config, buildDoc: briefingViews.renderDocRedigido, filePath: (bid, aid) => path.join(DATA_DIR, "briefing-files", bid, aid),
 });
-const briefings = require("./lib/briefings").create({ store: portalStore, auth: portalAuth, mailer: portalMailer, yoda, config, HttpError, sendJson, projetos: briefingProjetos, ia, drive });
+const briefings = require("./lib/briefings").create({ store: portalStore, auth: hubAuth, mailer: portalMailer, yoda, config, HttpError, sendJson, projetos: briefingProjetos, ia, drive });
+
+const hub = require("./lib/hub").create({
+  store: portalStore, auth: hubAuth, usuarios, mailer: portalMailer, config, HttpError, sendJson, readJson,
+  recursos: () => ({ ia: Boolean(ia && ia.enabled), drive: Boolean(drive && drive.enabled), email: portalMailer.modo }),
+  requestsStore: loadStore,
+});
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://portal.local");
   try {
+    if (await hub.handle(req, res, url)) return;
+    if (await usuarios.handle(req, res, url)) return;
     if (await briefings.handle(req, res, url)) return;
-    if (req.method === "POST" && url.pathname === "/api/session") {
-      requireAccess(req);
-      return sendJson(res, 200, { ok: true });
-    }
+    if (req.method === "GET" && url.pathname === "/api/requests/meus") return listMyRequests(req, res);
     if (req.method === "POST" && url.pathname === "/api/requests") return await createRequest(req, res);
     const match = url.pathname.match(/^\/api\/requests\/([0-9a-f-]{36})(\/comments)?$/i);
     if (match && req.method === "GET" && !match[2]) return await getRequest(req, res, match[1], url);
@@ -382,8 +432,13 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(config.port, () => {
-  console.log(`Portal de Pedidos rodando em http://localhost:${config.port}`);
+server.listen(config.port, async () => {
+  console.log(`Indico Hub rodando em http://localhost:${config.port}`);
+  console.log(`E-mail: ${portalMailer.modo === "disparador" ? "disparador Indico" : portalMailer.modo === "smtp" ? "SMTP" : "modo simulado (data/outbox.jsonl)"}.`);
+  try { await usuarios.bootstrap(); } catch (err) { console.error(`Bootstrap do admin falhou: ${err.message}`); }
+  if (!config.hubAdminEmail && !Object.values(portalStore.load().usuarios).some((u) => u.papel === "admin")) {
+    console.warn("Nenhum administrador: defina HUB_ADMIN_EMAIL no .env para criar o primeiro acesso.");
+  }
   yoda.startPolling();
   drive.startRetrying();
   if (!drive.enabled) console.warn("Google Drive não configurado: as cópias dos briefings ficam pendentes até definir GOOGLE_DRIVE_FOLDER_ID e a conta de serviço.");

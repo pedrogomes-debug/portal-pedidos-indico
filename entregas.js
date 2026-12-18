@@ -66,7 +66,7 @@ function create({ paperclip, paperclipRaw, HttpError, sendJson, requireAccess, r
   // GET /api/requests/:id/entregas
   async function list(req, res, id, url) {
     requireAccess(req);
-    const entry = findRequest(id, url.searchParams.get("token"));
+    const entry = findRequest(id, url.searchParams.get("token"), req);
     const { attachments, documents, products } = await loadAll(id);
     const mineIds = getUploads(entry);
     const items = [];
@@ -125,7 +125,7 @@ function create({ paperclip, paperclipRaw, HttpError, sendJson, requireAccess, r
   // GET /api/requests/:id/entregas/:kind/:itemId?download=1
   async function fetchItem(req, res, id, kind, itemId, url) {
     requireAccess(req);
-    findRequest(id, url.searchParams.get("token"));
+    findRequest(id, url.searchParams.get("token"), req);
     const wantDownload = url.searchParams.get("download") === "1";
     const common = { "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store", "Content-Security-Policy": "default-src 'none'; sandbox", "Referrer-Policy": "no-referrer" };
 
@@ -177,7 +177,7 @@ function create({ paperclip, paperclipRaw, HttpError, sendJson, requireAccess, r
   async function upload(req, res, id, url) {
     requireAccess(req);
     rateLimit(req);
-    const entry = findRequest(id, url.searchParams.get("token"));
+    const entry = findRequest(id, url.searchParams.get("token"), req);
     const name = cleanName(url.searchParams.get("name"), "");
     const ext = extOf(name);
     if (!name || !UPLOAD_TYPES[ext]) {

@@ -73,7 +73,7 @@ describe("ajustes, versões e reprovação", () => {
   });
 
   test("reenvio gera versão 2; a decisão de aprovar não leva ajustes; funcionário não vê ajustes", async () => {
-    const f = (await po.request("POST", "/api/po/funcionarios", { json: { nome: "Carlos Dev", email: "carlos@indico.net.br", equipe: "desenvolvimento" } })).body;
+    const f = (await po.request("POST", "/api/admin/usuarios", { json: { nome: "Carlos Dev", email: "carlos@indico.net.br", equipe: "desenvolvimento" } })).body;
     assert.equal(f.equipe, "desenvolvimento");
     const id = await enviado({ titulo: "bucket-v2" });
     await pedir(id, { comentario: "Corrija.", enviarEmail: false });
@@ -163,7 +163,7 @@ describe("migração e modelo anterior", () => {
     assert.equal(d.body.decisoes[0].resultado, "ajustes");
     assert.equal(d.body.decisoes[0].comentario, "Faltou o contexto.");
     assert.equal(d.body.ajustesPedidos.comentario, "Faltou o contexto.");
-    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, "briefings.json"), "utf8")).versaoEsquema, 3);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, "briefings.json"), "utf8")).versaoEsquema, 4);
   });
 
   test("briefing do modelo anterior abre sem erro e mostra as respostas que sobraram", async () => {

@@ -20,7 +20,7 @@ describe("integração com o Yoda", () => {
     portal = await startPortal();
     ana = await portal.login("ana@indico.net.br");
     po = await portal.login(PO);
-    carlosF = (await po.request("POST", "/api/po/funcionarios", { json: { nome: "Carlos Dev", email: "carlos@indico.net.br" } })).body;
+    carlosF = (await po.request("POST", "/api/admin/usuarios", { json: { nome: "Carlos Dev", email: "carlos@indico.net.br" } })).body;
     carlos = await portal.login("carlos@indico.net.br");
   });
   after(async () => { await portal.stop(); });

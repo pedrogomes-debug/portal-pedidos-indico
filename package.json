@@ -1,8 +1,8 @@
 {
-  "name": "portal-de-pedidos",
+  "name": "indico-hub",
   "version": "1.0.0",
   "private": true,
-  "description": "Portal de Pedidos e Portal do PO (briefings) da Indico",
+  "description": "Indico Hub: lobby das ferramentas internas da Indico (Briefing, Pedidos ao Yoda, Portal do PO) com convites, senha e níveis de acesso",
   "engines": {
     "node": ">=18"
   },

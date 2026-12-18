@@ -130,7 +130,7 @@ function create({ paperclip, HttpError, sendJson, requireAccess, rateLimit, find
 
   async function list(req, res, id, url) {
     requireAccess(req);
-    findRequest(id, url.searchParams.get("token"));
+    findRequest(id, url.searchParams.get("token"), req);
     sendJson(res, 200, { items: (await pendingCards(id)).map((c) => c.view) });
   }
 
@@ -188,7 +188,7 @@ function create({ paperclip, HttpError, sendJson, requireAccess, rateLimit, find
   async function answer(req, res, id, interactionId, url) {
     requireAccess(req);
     rateLimit(req);
-    const entry = findRequest(id, url.searchParams.get("token"));
+    const entry = findRequest(id, url.searchParams.get("token"), req);
     if (!UUID.test(interactionId)) throw new HttpError(404, "Pergunta não encontrada.");
     const body = await readJson(req);
     cache.delete(id);

@@ -12,7 +12,7 @@
   const CLS = { a_fazer: "gray", em_andamento: "navy", aguardando_cliente: "gray", aguardando_itens: "gray", concluido: "ok", cancelado: "" };
 
   if (!me.papeis.includes("funcionario")) {
-    app.innerHTML = '<div class="card"><p>Esta área é para funcionários que recebem briefings. Se você deveria ter acesso, peça ao PO para incluir o seu e-mail na lista de funcionários.</p></div>';
+    app.innerHTML = '<div class="card"><p>Esta área mostra os briefings direcionados a você pelo PO.</p></div>';
     return;
   }
 
@@ -26,7 +26,7 @@
     app.innerHTML = '<div class="card">Carregando…</div>';
     let items;
     try { items = (await api("GET", "/api/meus-briefings")).items; } catch (e) { app.innerHTML = `<div class="card">${esc(e.message)}</div>`; return; }
-    if (!items.length) { app.innerHTML = '<div class="card"><p>Nenhum briefing foi direcionado a você ainda.</p></div>'; return; }
+    if (!items.length) { app.innerHTML = '<div class="card"><p>Nenhum briefing foi direcionado a você ainda.</p><a class="btn" href="/">Voltar ao Hub</a></div>'; return; }
     app.innerHTML = `<div class="list">${items.map((b) => `<div class="card item"><div class="meta"><span class="mono">${esc(b.protocolo)} · ${esc(b.tipoNome)}</span><span>${badge(b)}</span></div>
       <h2><a href="#/${b.id}">${esc(b.titulo)}</a></h2><p class="small mute">${esc(b.cliente)} · início ${esc(br(b.direcionamento.inicio))} · prazo ${esc(br(b.direcionamento.prazo))}</p>
       <div class="nav">${controls(b)}</div></div>`).join("")}</div>`;
