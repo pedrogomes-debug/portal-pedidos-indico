@@ -13,8 +13,9 @@
  *  4. Dá à conta de serviço do Cloud Run acesso ao bucket e aos segredos.
  *  5. `gcloud run deploy --source .` (o Cloud Build monta a imagem; não precisa de Docker local),
  *     com 1 instância fixa: o armazenamento em arquivo não aceita duas instâncias escrevendo.
- *  6. Se PORTAL_PUBLIC_URL não estiver no .env nem em --url, grava a URL do serviço nela
- *     (a verificação de Origin e o cookie Secure dependem disso).
+ *  6. Se PORTAL_PUBLIC_URL não estiver no .env nem em --url, usa a URL estável do Cloud Run,
+ *     https://<serviço>-<número do projeto>.<região>.run.app, já no primeiro deploy: a verificação
+ *     de Origin, o cookie Secure e os links dos e-mails (inclusive o convite do admin) dependem dela.
  *
  * Precisa do gcloud instalado e logado (`gcloud auth login`). Com --simular só mostra os comandos.
  */
@@ -39,7 +40,6 @@ const bucket = args.bucket || `${projeto}-${servico}-dados`;
 const envFile = path.resolve(RAIZ, args.env || ".env");
 
 const env = lerEnv(envFile);
-const urlPublica = args.url || env.PORTAL_PUBLIC_URL || "";
 if (!env.HUB_ADMIN_EMAIL) console.warn("Aviso: HUB_ADMIN_EMAIL não está no .env; o Hub não terá admin até você definir.");
 
 console.log(`Projeto ${projeto} · região ${regiao} · serviço ${servico} · bucket gs://${bucket}${simular ? " · SIMULAÇÃO" : ""}`);
@@ -50,6 +50,8 @@ gcloud(["services", "enable", "run.googleapis.com", "cloudbuild.googleapis.com",
 // Conta de serviço padrão do Cloud Run
 const numero = simular ? "123456789" : gcloud(["projects", "describe", projeto, "--format=value(projectNumber)"], { capturar: true }).trim();
 const contaServico = `${numero}-compute@developer.gserviceaccount.com`;
+const urlPublica = (args.url || env.PORTAL_PUBLIC_URL || `https://${servico}-${numero}.${regiao}.run.app`).replace(/\/+$/, "");
+console.log(`URL pública: ${urlPublica}`);
 
 // 2. Bucket
 const existe = simular ? false : gcloud(["storage", "buckets", "describe", `gs://${bucket}`, "--project", projeto], { capturar: true, podeFalhar: true }) !== null;
@@ -70,7 +72,7 @@ for (const [chave, valor] of Object.entries(env)) {
     variaveis[chave] = valor;
   }
 }
-if (urlPublica) variaveis.PORTAL_PUBLIC_URL = urlPublica.replace(/\/+$/, "");
+variaveis.PORTAL_PUBLIC_URL = urlPublica;
 
 const envYaml = path.join(os.tmpdir(), `indico-hub-env-${process.pid}.yaml`);
 fs.writeFileSync(envYaml, Object.entries(variaveis).map(([k, v]) => `${k}: ${JSON.stringify(String(v))}`).join("\n") + "\n");
@@ -93,15 +95,10 @@ try {
   fs.rmSync(envYaml, { force: true });
 }
 
-// 6. URL pública
-const url = simular ? `https://${servico}-xxxx-rj.a.run.app` : gcloud(["run", "services", "describe", servico, "--project", projeto, "--region", regiao, "--format=value(status.url)"], { capturar: true }).trim();
-if (!urlPublica) {
-  console.log(`PORTAL_PUBLIC_URL não definida: usando a URL do serviço, ${url}`);
-  gcloud(["run", "services", "update", servico, "--project", projeto, "--region", regiao, "--update-env-vars", `PORTAL_PUBLIC_URL=${url}`, "--quiet"]);
-}
-console.log(`\nIndico Hub no ar: ${urlPublica || url}`);
+// 6. Pronto
+console.log(`\nIndico Hub no ar: ${urlPublica}`);
 console.log(`Dados em gs://${bucket}. Logs: gcloud run services logs read ${servico} --region ${regiao} --project ${projeto}`);
-if (!urlPublica) console.log("Para usar um domínio próprio, aponte-o no Cloud Run (domain mapping ou load balancer) e rode de novo com --url https://seu-dominio.");
+console.log("Só essa URL passa na verificação de Origin: para um domínio próprio, mapeie-o no Cloud Run e rode de novo com --url https://seu-dominio.");
 
 // ----------------------------------------------------------------------------------------------
 

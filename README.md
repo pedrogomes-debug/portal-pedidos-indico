@@ -96,10 +96,11 @@ O script (`scripts/deploy-gcp.js`) liga as APIs, cria o bucket `<projeto>-indico
 Como funciona lá:
 
 - **Dados em arquivo, bucket montado.** O bucket é montado em `/dados` e vira o `DATA_DIR`: usuários, briefings, pedidos, anexos e outbox ficam nele e sobrevivem a novas versões. Por isso o serviço roda com **1 instância fixa** (`--min-instances 1 --max-instances 1`) e CPU sempre ligada: duas instâncias escrevendo no mesmo arquivo se atropelariam, e as sincronizações em segundo plano (Paperclip, Drive) precisam rodar sem requisição.
-- **URL pública.** Se `PORTAL_PUBLIC_URL` não estiver no `.env`, o script grava a URL `*.run.app` do serviço nela depois do primeiro deploy. Para um domínio próprio (ex.: `hub.indico.net.br`), mapeie o domínio no Cloud Run e rode de novo com `--url https://hub.indico.net.br`: a checagem de Origin e o cookie `Secure` dependem dessa URL.
+- **URL pública.** Se `PORTAL_PUBLIC_URL` não estiver no `.env`, o script usa a URL estável do Cloud Run, `https://indico-hub-<número do projeto>.<região>.run.app`, já no primeiro deploy. Só essa URL passa na checagem de Origin (o Cloud Run também responde numa URL `*-xx.a.run.app`, mas nela o login dá "Origem não permitida"). Para um domínio próprio (ex.: `hub.indico.net.br`), mapeie o domínio no Cloud Run e rode de novo com `--url https://hub.indico.net.br`.
 - **`TRUST_PROXY=true`** é definido pelo script: o Cloud Run acrescenta o IP real ao fim de `X-Forwarded-For`.
 - **Atualizar:** rode o mesmo comando de novo. Para trocar uma chave, mude no `.env` e rode de novo (vira uma nova versão do segredo).
 - **Logs:** `gcloud run services logs read indico-hub --region southamerica-east1`. O link do convite do admin aparece lá enquanto o disparador não estiver configurado.
+- **Hoje** o Hub roda no projeto `stg-jsl-reverso` (o único com faturamento disponível em 18/12/2026). O projeto `indico-hub-prod` já existe na organização indico.net.br; quando ele tiver faturamento, rode o script com `--projeto indico-hub-prod` e copie o bucket de dados.
 
 ## Indico Briefing e Portal do PO
 
