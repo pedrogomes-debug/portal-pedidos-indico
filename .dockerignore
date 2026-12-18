@@ -1,0 +1,11 @@
+.git
+.claude
+node_modules
+data
+data-dev
+.env
+.env.*
+!.env.example
+test
+public/fonts/files
+*.log

@@ -84,6 +84,23 @@ Todas no `.env` (veja `.env.example`):
 
 Nenhuma credencial fica no código ou no repositório: `.env` e `data/` estão no `.gitignore`.
 
+## Subir no Google Cloud (Cloud Run)
+
+```
+gcloud auth login
+node scripts/deploy-gcp.js --projeto <id-do-projeto>
+```
+
+O script (`scripts/deploy-gcp.js`) liga as APIs, cria o bucket `<projeto>-indico-hub-dados`, manda as chaves do `.env` (`PAPERCLIP_PORTAL_API_KEY`, `DISPARADOR_API_KEY`, `GEMINI_API_KEY`, `SMTP_PASS`, `GOOGLE_SERVICE_ACCOUNT_JSON`) para o Secret Manager, as outras variáveis para o serviço, e roda `gcloud run deploy --source .` (o Cloud Build monta a imagem do `Dockerfile`; não precisa de Docker na máquina). Opções: `--regiao` (padrão `southamerica-east1`, São Paulo), `--servico`, `--bucket`, `--env` (outro arquivo no lugar do `.env`), `--url` (domínio próprio) e `--simular` (só mostra os comandos).
+
+Como funciona lá:
+
+- **Dados em arquivo, bucket montado.** O bucket é montado em `/dados` e vira o `DATA_DIR`: usuários, briefings, pedidos, anexos e outbox ficam nele e sobrevivem a novas versões. Por isso o serviço roda com **1 instância fixa** (`--min-instances 1 --max-instances 1`) e CPU sempre ligada: duas instâncias escrevendo no mesmo arquivo se atropelariam, e as sincronizações em segundo plano (Paperclip, Drive) precisam rodar sem requisição.
+- **URL pública.** Se `PORTAL_PUBLIC_URL` não estiver no `.env`, o script grava a URL `*.run.app` do serviço nela depois do primeiro deploy. Para um domínio próprio (ex.: `hub.indico.net.br`), mapeie o domínio no Cloud Run e rode de novo com `--url https://hub.indico.net.br`: a checagem de Origin e o cookie `Secure` dependem dessa URL.
+- **`TRUST_PROXY=true`** é definido pelo script: o Cloud Run acrescenta o IP real ao fim de `X-Forwarded-For`.
+- **Atualizar:** rode o mesmo comando de novo. Para trocar uma chave, mude no `.env` e rode de novo (vira uma nova versão do segredo).
+- **Logs:** `gcloud run services logs read indico-hub --region southamerica-east1`. O link do convite do admin aparece lá enquanto o disparador não estiver configurado.
+
 ## Indico Briefing e Portal do PO
 
 - **11 modelos** (Peças de criação, Nova LP ou site, Dashboard, Missão, E-mail, Campanha, Apresentação, Integração via API, Inserção de benefício, Bucket e Solicitação de ajuste) em `public/briefing/types.js`; as regras do formulário (`public/briefing/doc.js`) valem no navegador e no servidor. Anexo por pergunta (`POST /api/briefings/:id/anexos?pergunta=<id>&name=...`).
