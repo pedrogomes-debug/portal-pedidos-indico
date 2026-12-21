@@ -140,6 +140,8 @@ async function paperclip(method, apiPath, body) {
   const text = await res.text();
   if (!res.ok) {
     console.error(`Paperclip ${method} ${apiPath} -> ${res.status}: ${text.slice(0, 500)}`);
+    // 401/403: a chave do Hub foi recusada. Isso não se resolve tentando de novo, e a tela precisa dizer isso.
+    if (res.status === 401 || res.status === 403) throw new HttpError(502, "O Paperclip recusou a chave deste Hub. A administração precisa gerar uma chave nova para o agente Portal de Pedidos e atualizá-la no servidor.");
     throw new HttpError(502, "O Paperclip não respondeu como esperado. Tente novamente em instantes.");
   }
   if (!text) return null;
