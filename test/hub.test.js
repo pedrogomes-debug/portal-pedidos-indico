@@ -10,6 +10,8 @@ const path = require("node:path");
 const { startPortal, validBucket, PO, SENHA, addDays } = require("./helpers");
 const { start: startDisparador } = require("./mock-disparador");
 
+// A API do disparador só recebe html: os testes leem o link e o texto a partir dele.
+const plain = (m) => String(m.body.html || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 const link = (text, kind) => (new RegExp(`https?://[^\\s"<]+/${kind}\\?t=([A-Za-z0-9_-]+)`).exec(text) || [])[1];
 
 describe("convites pelo disparador Indico", () => {
@@ -33,7 +35,7 @@ describe("convites pelo disparador Indico", () => {
     assert.equal(m.headers.authorization, `Bearer ${CHAVE}`);
     assert.equal(m.body.from, "Indico Hub <hub@indico.net.br>");
     assert.match(m.body.subject, /Indico Hub/);
-    assert.ok(link(m.body.text, "convite"), "link de convite no texto");
+    assert.ok(link(m.body.html, "convite"), "link de convite no e-mail");
     assert.match(m.body.html, /Criar minha senha/);
     assert.equal(portal.outbox().length, 0, "nada no outbox simulado quando o disparador está configurado");
     assert.doesNotMatch(portal.logs(), new RegExp(CHAVE), "a chave do disparador não aparece no log");
@@ -42,7 +44,7 @@ describe("convites pelo disparador Indico", () => {
   });
 
   test("o admin cria a senha pelo convite, convida uma pessoa com ferramentas escolhidas e ela entra", async () => {
-    const t = link(mailsTo("pedro@indico.net.br")[0].body.text, "convite");
+    const t = link(mailsTo("pedro@indico.net.br")[0].body.html, "convite");
     const adm = portal.client();
     const ver = await adm.request("GET", `/api/auth/convite?t=${t}`);
     assert.equal(ver.status, 200);
@@ -62,11 +64,12 @@ describe("convites pelo disparador Indico", () => {
     assert.equal(disp.state.messages.length, before + 1);
     const mail = disp.state.messages[before];
     assert.equal(mail.body.to, "carla@indico.net.br");
-    assert.match(mail.body.text, /Pedro Gomes convidou você/);
-    assert.match(mail.body.text, /Indico Briefing/);
-    assert.doesNotMatch(mail.body.text, /Pedidos ao Yoda/, "só as ferramentas liberadas");
+    assert.equal(mail.body.channel, "email");
+    assert.match(plain(mail), /Pedro Gomes convidou você/);
+    assert.match(plain(mail), /Indico Briefing/);
+    assert.doesNotMatch(plain(mail), /Pedidos ao Yoda/, "só as ferramentas liberadas");
 
-    const tc = link(mail.body.text, "convite");
+    const tc = link(mail.body.html, "convite");
     const carla = portal.client();
     const rc = await carla.request("POST", "/api/auth/convite", { json: { t: tc, senha: "Carla-2026-ok" } });
     assert.equal(rc.status, 200, rc.text);

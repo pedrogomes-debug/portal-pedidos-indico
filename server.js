@@ -52,7 +52,7 @@ const config = {
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
   // E-mail: o disparador Indico vence; depois SMTP; sem nada, modo simulado (data/outbox.jsonl).
   disparador: {
-    url: process.env.DISPARADOR_URL || "",
+    url: process.env.DISPARADOR_URL || require("./lib/disparador").DEFAULT_URL,
     apiKey: process.env.DISPARADOR_API_KEY || "",
     auth: process.env.DISPARADOR_AUTH || "bearer",
     from: process.env.DISPARADOR_FROM || "",
@@ -439,6 +439,7 @@ const server = http.createServer(async (req, res) => {
 server.listen(config.port, async () => {
   console.log(`Indico Hub rodando em http://localhost:${config.port}`);
   console.log(`E-mail: ${portalMailer.modo === "disparador" ? "disparador Indico" : portalMailer.modo === "smtp" ? "SMTP" : "modo simulado (data/outbox.jsonl)"}.`);
+  if (config.disparador.apiKey && !config.disparador.from) console.warn("DISPARADOR_API_KEY está definida, mas DISPARADOR_FROM não: a API exige remetente, então os e-mails continuam em modo simulado.");
   try { await usuarios.bootstrap(); } catch (err) { console.error(`Bootstrap do admin falhou: ${err.message}`); }
   if (!config.hubAdminEmail && !Object.values(portalStore.load().usuarios).some((u) => u.papel === "admin")) {
     console.warn("Nenhum administrador: defina HUB_ADMIN_EMAIL no .env para criar o primeiro acesso.");

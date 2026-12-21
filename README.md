@@ -46,17 +46,17 @@ Testes: `npm test`.
 
 ## E-mail: disparador Indico
 
-Todos os e-mails do Hub (convite, redefinição de senha, avisos de briefing aprovado, ajustes, direcionamento) saem pelo **disparador Indico**, o serviço de e-mail da Indico cuja API está conectada no Paperclip. Configure no `.env`:
+Todos os e-mails do Hub (convite, redefinição de senha, avisos de briefing aprovado, ajustes, direcionamento) saem pelo **disparador Indico**, a API de e-mail da Indico em `campanhas.indico.net.br` (a mesma conectada no Paperclip; contrato registrado na IND-43). Configure no `.env`:
 
 | Variável | O que faz |
 | --- | --- |
-| `DISPARADOR_URL` | endpoint de envio (POST JSON) |
 | `DISPARADOR_API_KEY` | chave da API; fica só no servidor e nunca vai para o log |
+| `DISPARADOR_FROM` | remetente, obrigatório na API (ex.: `Indico Hub <hub@indico.net.br>`) |
+| `DISPARADOR_URL` | endpoint; padrão `https://campanhas.indico.net.br/v1/messages` |
 | `DISPARADOR_AUTH` | como a chave vai: `bearer` (padrão, `Authorization: Bearer <chave>`), `x-api-key` ou o nome de outro cabeçalho |
-| `DISPARADOR_FROM` | remetente, se a API aceitar |
 | `DISPARADOR_TIMEOUT_MS` | tempo máximo da chamada (padrão 10000) |
 
-O Hub envia `POST DISPARADOR_URL` com o corpo `{ "from"?, "to", "subject", "text", "html"? }` e considera enviado qualquer resposta 2xx. **Se a API do disparador usar outros nomes de campo ou outro formato**, ajuste só a função `buildRequest` em `lib/disparador.js` (é o único lugar que conhece o contrato). Enquanto o contrato não estiver confirmado, teste com `node test/mock-disparador.js` (porta 3198, grava tudo que recebe em `/__state`) e `DISPARADOR_URL=http://localhost:3198/send`.
+O Hub envia `POST` com o corpo `{ "channel": "email", "to", "from", "subject", "html" }` e considera enviado qualquer resposta 2xx. Se a API mudar, ajuste só a função `buildRequest` em `lib/disparador.js` (é o único lugar que conhece o formato). Para testar sem mandar e-mail de verdade: `node test/mock-disparador.js` (porta 3198, grava tudo que recebe em `/__state`) e `DISPARADOR_URL=http://localhost:3198/send`.
 
 Ordem dos canais: disparador configurado > SMTP (`SMTP_*`) > **modo simulado** (nada sai; cada mensagem vai para `data/outbox.jsonl`, e links de convite também aparecem no console). Falha de envio nunca perde a ação: o convite fica marcado com o erro em `/admin` (botão Reenviar) e a aprovação de briefing fica com o erro para o PO reenviar.
 
