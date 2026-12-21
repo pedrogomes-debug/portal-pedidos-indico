@@ -2,7 +2,7 @@
 /*
  * Sobe o Indico Hub no Google Cloud Run.
  *
- *   node scripts/deploy-gcp.js --projeto meu-projeto [--regiao southamerica-east1] [--servico indico-hub]
+ *   node scripts/deploy-gcp.js --projeto meu-projeto [--regiao us-east1] [--servico indico-hub]
  *                              [--bucket nome-do-bucket] [--env .env] [--url https://hub.indico.net.br] [--simular]
  *
  * O que faz, nesta ordem:
@@ -36,9 +36,16 @@ const args = parseArgs(process.argv.slice(2));
 const simular = Boolean(args.simular);
 const projeto = args.projeto || gcloudConfig("project");
 if (!projeto) falhar("Informe o projeto: --projeto <id-do-projeto> (ou `gcloud config set project ...`).");
-const regiao = args.regiao || "southamerica-east1";
+const regiao = args.regiao || "us-east1";
 const servico = args.servico || "indico-hub";
-const bucket = args.bucket || `${projeto}-${servico}-dados`;
+// Se o serviço já existe na região, continua com o bucket que ele monta: assim um deploy sem --bucket
+// nunca cria um bucket vazio por engano e sobe o Hub sem os dados.
+function bucketAtual() {
+  if (simular || args.bucket) return null;
+  const saida = gcloud(["run", "services", "describe", servico, "--project", projeto, "--region", regiao, "--format=value(spec.template.spec.volumes[0].csi.volumeAttributes.bucketName)"], { capturar: true, podeFalhar: true });
+  return saida ? saida.trim() || null : null;
+}
+const bucket = args.bucket || bucketAtual() || `${projeto}-${servico}-dados`;
 const envFile = path.resolve(RAIZ, args.env || ".env");
 
 const env = lerEnv(envFile);
@@ -59,6 +66,14 @@ console.log(`URL pública: ${urlPublica}`);
 const existe = simular ? false : gcloud(["storage", "buckets", "describe", `gs://${bucket}`, "--project", projeto], { capturar: true, podeFalhar: true }) !== null;
 if (!existe) gcloud(["storage", "buckets", "create", `gs://${bucket}`, "--project", projeto, "--location", regiao, "--uniform-bucket-level-access", "--public-access-prevention"]);
 gcloud(["storage", "buckets", "add-iam-policy-binding", `gs://${bucket}`, `--member=serviceAccount:${contaServico}`, "--role=roles/storage.objectAdmin", "--project", projeto], { capturar: true });
+
+// O Cloud Build lê o código de run-sources-<projeto>-<região>. Na primeira vez numa região a conta de
+// serviço ainda não tem acesso a ele e o deploy falha com storage.objects.get; então criamos e liberamos antes.
+const fontes = `gs://run-sources-${projeto}-${regiao}`;
+if (!simular && gcloud(["storage", "buckets", "describe", fontes, "--project", projeto], { capturar: true, podeFalhar: true }) === null) {
+  gcloud(["storage", "buckets", "create", fontes, "--project", projeto, "--location", regiao, "--uniform-bucket-level-access", "--public-access-prevention"]);
+}
+gcloud(["storage", "buckets", "add-iam-policy-binding", fontes, `--member=serviceAccount:${contaServico}`, "--role=roles/storage.objectViewer", "--project", projeto], { capturar: true, podeFalhar: true });
 
 // 3. Segredos e variáveis
 const variaveis = { NODE_ENV: "production", DATA_DIR: "/dados", TRUST_PROXY: "true" };
@@ -107,7 +122,7 @@ try {
 // 6. Pronto
 console.log(`\nIndico Hub no ar: ${urlPublica}`);
 console.log(`Dados em gs://${bucket}. Logs: gcloud run services logs read ${servico} --region ${regiao} --project ${projeto}`);
-console.log("Só essa URL passa na verificação de Origin: para um domínio próprio, mapeie-o no Cloud Run e rode de novo com --url https://seu-dominio.");
+console.log("Só essa URL passa na verificação de Origin: para um domínio próprio, mapeie-o no Cloud Run e escreva PORTAL_PUBLIC_URL=https://seu-dominio no .env (ou rode de novo com --url).");
 
 // ----------------------------------------------------------------------------------------------
 
