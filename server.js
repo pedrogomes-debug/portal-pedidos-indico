@@ -302,7 +302,18 @@ function listMyRequests(req, res) {
     .filter(([, r]) => r.usuarioId === session.id)
     .map(([id, r]) => ({ id, identifier: r.identifier, title: r.title || r.identifier, priority: r.priority || null, createdAt: r.createdAt }))
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-  sendJson(res, 200, { items });
+  // Briefings desta pessoa que o PO direcionou ao Yoda: viram tarefa dele no Paperclip, então também
+  // são "pedidos ao Yoda" e aparecem na mesma lista (o acompanhamento detalhado fica em Meus envios).
+  const { ANDAMENTO_LABEL } = require("./lib/briefing-views");
+  const briefings = Object.values(portalStore.load().briefings || {})
+    .filter((b) => b.autor && b.autor.email === session.email && b.estado === "aprovado" && b.direcionamento?.responsavel?.tipo === "yoda")
+    .map((b) => ({
+      id: b.id, protocolo: b.protocolo, titulo: b.titulo, identifier: b.paperclip?.identifier || null,
+      andamento: b.andamento || "a_fazer", andamentoLabel: ANDAMENTO_LABEL[b.andamento] || "A fazer",
+      erro: b.paperclip?.erro || null, inicio: b.direcionamento.inicio || null, prazo: b.direcionamento.prazo || null,
+    }))
+    .sort((a, b) => String(b.prazo).localeCompare(String(a.prazo)));
+  sendJson(res, 200, { items, briefings });
 }
 
 async function getRequest(req, res, id, url) {

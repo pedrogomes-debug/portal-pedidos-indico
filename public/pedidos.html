@@ -362,14 +362,32 @@ $("s-again").onclick = () => {
 function emptyState() {
   return `<div class="empty">
     <div class="ico"><svg class="i lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></div>
-    <b>Nenhum pedido ainda</b>Os pedidos que você enviar deste navegador aparecem aqui.<br>
+    <b>Nenhum pedido ainda</b>Os pedidos que você enviar ao Yoda aparecem aqui, em qualquer navegador. Briefings que o PO direcionar ao Yoda também.<br>
     <a class="btn primary" href="#/novo">Fazer meu primeiro pedido</a></div>`;
 }
 
+// Briefings da pessoa direcionados ao Yoda (vêm de /api/requests/meus); só leitura aqui, detalhes em Meus envios.
+let YODA_BRIEFINGS = [];
+const ANDAMENTO_TONE = { a_fazer: "todo", em_andamento: "in_progress", aguardando_cliente: "blocked", aguardando_itens: "blocked", concluido: "done", cancelado: "cancelled" };
+
 function renderMine() {
   const list = $("mine-list"); const items = store.mine;
-  if (!items.length) { list.innerHTML = emptyState(); return; }
+  if (!items.length && !YODA_BRIEFINGS.length) { list.innerHTML = emptyState(); return; }
   list.innerHTML = "";
+  if (YODA_BRIEFINGS.length) {
+    const h = document.createElement("div"); h.className = "sub"; h.style.cssText = "margin:4px 0 10px;font-weight:600;color:#555";
+    h.textContent = "Briefings que o PO direcionou ao Yoda"; list.appendChild(h);
+    for (const b of YODA_BRIEFINGS) {
+      const row = document.createElement("a"); row.className = "item"; row.href = "/briefing#/meus"; row.title = "Acompanhe em Meus envios";
+      row.innerHTML = '<div class="main"><div class="t"></div><div class="meta"></div></div><span class="badge"></span>'
+        + '<svg class="chev i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+      row.querySelector(".t").textContent = b.titulo;
+      row.querySelector(".meta").textContent = `${b.identifier || b.protocolo} · briefing${b.prazo ? ` · entrega ${b.prazo.split("-").reverse().join("/")}` : ""}${b.erro ? ` · ${b.erro}` : ""}`;
+      setBadge(row.querySelector(".badge"), b.erro ? "unavailable" : ANDAMENTO_TONE[b.andamento] || "todo", b.erro ? "Tarefa não criada" : b.andamentoLabel);
+      list.appendChild(row);
+    }
+    if (items.length) { const h2 = document.createElement("div"); h2.className = "sub"; h2.style.cssText = "margin:18px 0 10px;font-weight:600;color:#555"; h2.textContent = "Pedidos diretos"; list.appendChild(h2); }
+  }
   for (const it of items) {
     const row = document.createElement("a"); row.className = "item"; row.href = `#/pedido/${it.id}`;
     row.innerHTML = '<div class="main"><div class="t"></div><div class="meta"></div></div><span class="badge"></span>'
@@ -780,7 +798,8 @@ function questionCard(q) {
   updateDescCount();
   // Junta os pedidos guardados neste navegador (com token) aos pedidos da pessoa no servidor.
   try {
-    const { items } = await api("GET", "/api/requests/meus");
+    const { items, briefings } = await api("GET", "/api/requests/meus");
+    YODA_BRIEFINGS = briefings || [];
     const mine = store.mine;
     const byId = new Map(mine.map((r) => [r.id, r]));
     for (const it of items) if (!byId.has(it.id)) mine.push({ id: it.id, identifier: it.identifier, title: it.title, priority: it.priority, createdAt: it.createdAt });
