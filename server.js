@@ -142,7 +142,12 @@ async function paperclip(method, apiPath, body) {
     console.error(`Paperclip ${method} ${apiPath} -> ${res.status}: ${text.slice(0, 500)}`);
     throw new HttpError(502, "O Paperclip não respondeu como esperado. Tente novamente em instantes.");
   }
-  return text ? JSON.parse(text) : null;
+  if (!text) return null;
+  try { return JSON.parse(text); } catch {
+    // 200 com corpo que não é JSON (ex.: página HTML): antes isso estourava sem deixar rastro no log.
+    console.error(`Paperclip ${method} ${apiPath} -> ${res.status} com corpo inesperado: ${text.slice(0, 200).replace(/\s+/g, " ")}`);
+    throw new HttpError(502, "O Paperclip não respondeu como esperado. Tente novamente em instantes.");
+  }
 }
 
 // Binary download from Paperclip (used for deliverables). Only called with validated IDs.
