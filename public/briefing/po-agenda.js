@@ -4,7 +4,7 @@
  * Cards do Yoda não se movem: o andamento deles vem do Paperclip.
  */
 window.PO_AGENDA = function ({ api, esc, ic, toast, br, setHead, app, fail, route }) {
-  const EQ = { criacao: "Criação", desenvolvimento: "Desenvolvimento" };
+  const EQ = window.HUB_EQUIPES || {}; // lista vem de /equipes.js (lib/equipes.js)
   const MOVER = [["a_fazer", "A fazer"], ["em_andamento", "Em andamento"], ["aguardando_cliente", "Aguardando aprovação do cliente"], ["aguardando_itens", "Aguardando itens"], ["concluido", "Concluído"]];
   const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   const ANDAMENTO = Object.fromEntries(MOVER);
@@ -73,7 +73,7 @@ window.PO_AGENDA = function ({ api, esc, ic, toast, br, setHead, app, fail, rout
     const link = (over) => { const p = new URLSearchParams(q); for (const [k, v] of Object.entries(over)) p.set(k, v); return `#/gantt?${p}`; };
     const extra = `<div><label for="fag">Agrupar por</label><select id="fag">${[["projeto", "Projeto"], ["equipe", "Equipe"], ["responsavel", "Responsável"]].map(([v, l]) => `<option value="${v}" ${v === agrupar ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       <div class="scale" role="group" aria-label="Escala"><a href="${link({ escala: "semana" })}" class="${escala === "semana" ? "on" : ""}">Semana</a><a href="${link({ escala: "mes" })}" class="${escala === "mes" ? "on" : ""}">Mês</a></div>`;
-    const legend = `<div class="legend" aria-label="Legenda"><span><i class="sw eq-criacao"></i>Criação</span><span><i class="sw eq-desenvolvimento"></i>Desenvolvimento</span><span><i class="sw concluido"></i>Concluído</span><span><i class="sw atrasado"></i>Atrasado</span><span><i class="sw conflito"></i>Mesma equipe, mesmo dia de entrega</span></div>`;
+    const legend = `<div class="legend" aria-label="Legenda">${Object.entries(EQ).map(([k, l]) => `<span><i class="sw eq-${esc(k)}"></i>${esc(l)}</span>`).join("")}<span><i class="sw concluido"></i>Concluído</span><span><i class="sw atrasado"></i>Atrasado</span><span><i class="sw conflito"></i>Mesma equipe, mesmo dia de entrega</span></div>`;
     const aviso = g.conflitos.length ? `<div class="pend warning" role="note"><span class="ic">${ic("warn")}</span><div class="bd"><b>${g.conflitos.length} dia(s) com mais de uma entrega da mesma equipe</b><ul>${g.conflitos.map((c) => `<li>${esc(br(c.data))} · ${esc(EQ[c.equipe])}: ${c.itens.map((i) => `<a href="#/b/${i.id}">${esc(i.titulo)}</a>`).join(", ")}</li>`).join("")}</ul></div></div>` : "";
     app.innerHTML = filtersHtml(g.filtros, q, extra) + legend + aviso + (g.items.length ? chart(g, escala, agrupar) + mobile(g) + meses(g) : '<div class="card"><p>Nenhum briefing aprovado com esses filtros.</p></div>');
     wireFilters("gantt", q, [["equipe", "feq"], ["projeto", "fpr"], ["de", "fde"], ["ate", "fat"], ["agrupar", "fag"]]);

@@ -12,7 +12,7 @@
   const AND = { a_fazer: "A fazer", em_andamento: "Em andamento", aguardando_cliente: "Aguardando aprovação do cliente", aguardando_itens: "Aguardando itens", concluido: "Concluído", cancelado: "Cancelado" };
   const BADGE = { aguardando_aprovacao: "warning", ajustes_solicitados: "warning", aprovado: "ok", reprovado: "critical" };
   const TABS = [["aguardando_aprovacao", "Aguardando"], ["ajustes_solicitados", "Ajustes"], ["aprovado", "Aprovados"], ["reprovado", "Reprovados"], ["todos", "Todos"]];
-  const EQUIPES = [["criacao", "Criação"], ["desenvolvimento", "Desenvolvimento"]];
+  const EQUIPES = Object.entries(window.HUB_EQUIPES || {}); // lista vem de /equipes.js (lib/equipes.js)
 
   if (!me.papeis.includes("po")) {
     document.getElementById("title").textContent = "Acesso restrito";
@@ -137,7 +137,7 @@
     const active = funcs.filter((f) => f.ativo);
     return `<div class="card"><h2>Aprovar e direcionar</h2>
       <div class="form-grid"><div><label for="eq">Equipe</label><select id="eq"><option value="">Escolha</option>${eqOpts("")}</select></div>
-      <div><label for="resp">Responsável</label><select id="resp"><option value="">Escolha</option><option value="yoda">Yoda (IA) — cria uma tarefa no Paperclip</option>${active.length ? `<optgroup label="Pessoas do Hub">${active.map((f) => `<option value="${f.id}" data-eq="${esc(f.equipe || "")}">${esc(f.nome)}${f.equipe ? ` · ${esc(f.equipe === "criacao" ? "Criação" : "Desenvolvimento")}` : ""} (${esc(f.email)})</option>`).join("")}</optgroup>` : ""}</select></div></div>
+      <div><label for="resp">Responsável</label><select id="resp"><option value="">Escolha</option><option value="yoda">Yoda (IA) — cria uma tarefa no Paperclip</option>${active.length ? `<optgroup label="Pessoas do Hub">${active.map((f) => `<option value="${f.id}" data-eq="${esc(f.equipe || "")}">${esc(f.nome)}${f.equipe ? ` · ${esc((window.HUB_EQUIPES || {})[f.equipe] || f.equipe)}` : ""} (${esc(f.email)})</option>`).join("")}</optgroup>` : ""}</select></div></div>
       ${active.length ? "" : '<p class="small mute">Nenhuma pessoa ativa no Hub além de você. <a href="/admin">Convidar pessoas</a>.</p>'}
       <div class="form-grid"><div><label for="ini">Início</label><input id="ini" type="date" value="${today}"></div><div><label for="prz">Entrega (prazo)</label><input id="prz" type="date"></div>
       <div><label for="dap">Data de aprovação</label><input id="dap" type="date" value="${today}" max="${today}"></div></div>

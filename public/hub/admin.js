@@ -7,7 +7,7 @@
 (async function () {
   const { esc, ic, api, toast, renderBar, brTime, toLogin } = HUB;
   const app = document.getElementById("app");
-  const EQUIPES = [["", "Sem equipe"], ["criacao", "Criação"], ["desenvolvimento", "Desenvolvimento"]];
+  const EQUIPES = [["", "Sem equipe"], ...Object.entries(window.HUB_EQUIPES || {})]; // lista vem de /equipes.js (lib/equipes.js)
   let me;
   try { me = await api("GET", "/api/auth/eu"); } catch (e) { if (e.status === 401) return toLogin(); app.innerHTML = `<div class="card">${esc(e.message)}</div>`; return; }
   renderBar(me);

@@ -79,6 +79,18 @@ describe("convites pelo disparador Indico", () => {
     assert.equal(eu.equipe, "criacao");
     assert.equal((await carla.request("GET", "/api/admin/usuarios")).status, 403);
 
+    // equipes: a lista única (lib/equipes.js) vale no servidor e chega ao navegador por /equipes.js
+    const eqjs = await adm.request("GET", "/equipes.js");
+    assert.equal(eqjs.status, 200);
+    assert.match(eqjs.headers.get("content-type"), /javascript/);
+    for (const id of ["criacao", "desenvolvimento", "customer-success", "infraestrutura", "dados"]) assert.match(eqjs.text, new RegExp(`"${id}"`));
+    const dados = await adm.request("POST", "/api/admin/usuarios", { json: { nome: "Davi Dados", email: "davi@indico.net.br", ferramentas: ["briefing"], equipe: "dados" } });
+    assert.equal(dados.status, 201, dados.text);
+    assert.equal(dados.body.equipe, "dados");
+    const ruim = await adm.request("POST", "/api/admin/usuarios", { json: { nome: "Zé", email: "ze@indico.net.br", ferramentas: ["briefing"], equipe: "marketing" } });
+    assert.equal(ruim.status, 400);
+    assert.match(ruim.body.error, /Equipe inválida/);
+
     // reenviar convite para quem já tem senha não faz sentido
     assert.equal((await adm.request("POST", `/api/admin/usuarios/${novo.body.id}/convite`)).status, 409);
   });

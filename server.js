@@ -428,6 +428,7 @@ const server = http.createServer(async (req, res) => {
       if (dm[2] === "anexos" && !dm[3] && req.method === "POST") return await entregas.upload(req, res, dm[1], url);
     }
     if (url.pathname.startsWith("/api/")) throw new HttpError(404, "Rota não encontrada.");
+    if (req.method === "GET" && url.pathname === "/equipes.js") { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" }); return res.end(require("./lib/equipes").script()); }
     if (req.method === "GET") return serveStatic(res, url.pathname);
     throw new HttpError(405, "Método não permitido.");
   } catch (err) {

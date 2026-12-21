@@ -119,3 +119,7 @@ table.grid th{font:600 11px var(--font-display);text-transform:uppercase;letter-
 .entregas{list-style:none;margin:0;padding:0}.entregas li{padding:6px 0;border-bottom:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .entregas li.conflito{border-left:4px solid var(--warning);padding-left:8px}
 @media(max-width:767px){.kanban{grid-template-columns:1fr}.inline-form{grid-template-columns:1fr}}
+/* Equipes novas (lib/equipes.js): Customer Success, Infraestrutura, Dados */
+.sw.eq-customer-success,.g-bar.eq-customer-success,.chip.eq-customer-success{background:#0f8b8d}
+.sw.eq-infraestrutura,.g-bar.eq-infraestrutura,.chip.eq-infraestrutura{background:#5a6b7c}
+.sw.eq-dados,.g-bar.eq-dados,.chip.eq-dados{background:#6b4fbb}

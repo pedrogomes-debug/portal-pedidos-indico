@@ -108,7 +108,7 @@ Como funciona lá:
 
 - **11 modelos** (Peças de criação, Nova LP ou site, Dashboard, Missão, E-mail, Campanha, Apresentação, Integração via API, Inserção de benefício, Bucket e Solicitação de ajuste) em `public/briefing/types.js`; as regras do formulário (`public/briefing/doc.js`) valem no navegador e no servidor. Anexo por pergunta (`POST /api/briefings/:id/anexos?pergunta=<id>&name=...`).
 - **Ajustes e versões:** o PO aponta o que corrigir por campo; o autor recebe "Corrigir o briefing" e reenvia (cada reenvio é uma versão). **Reprovar** é separado e final.
-- **Aprovação:** equipe (Criação ou Desenvolvimento), responsável (Yoda ou uma pessoa do Hub), início, entrega e resumo. Para o Yoda, cria uma tarefa no Paperclip e o andamento volta por consulta periódica. Para uma pessoa, ela recebe o e-mail e a demanda aparece no lobby e em `/meus-briefings`.
+- **Aprovação:** equipe (Criação, Desenvolvimento, Customer Success, Infraestrutura ou Dados; a lista é `lib/equipes.js`), responsável (Yoda ou uma pessoa do Hub), início, entrega e resumo. Para o Yoda, cria uma tarefa no Paperclip e o andamento volta por consulta periódica. Para uma pessoa, ela recebe o e-mail e a demanda aparece no lobby e em `/meus-briefings`.
 - **Kanban** (`/po#/kanban`) e **Gantt por equipe** (`/po#/gantt`). "Pessoas" (`/po#/funcionarios`) só lista; o cadastro é em `/admin`.
 - **Análise pelo Gemini** (opcional, só quando o PO clica; o documento vai dentro de um bloco marcado como dado não confiável; resultado guardado por versão) e **cópia no Google Drive** (subpasta `<protocolo> - <título> - v<N>` com `briefing.md` e anexos; falhas ficam pendentes e são retomadas sem duplicar). CPF e cartão são redigidos no `briefing.md` e no texto enviado ao Gemini.
 
