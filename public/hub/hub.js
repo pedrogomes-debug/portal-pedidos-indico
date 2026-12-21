@@ -114,7 +114,7 @@
     const sel = b.andamento === "cancelado" ? badge("Cancelado") : `<select data-and="${b.id}" aria-label="Andamento de ${esc(b.titulo)}">${Object.keys(AND).filter((k) => k !== "cancelado").map((k) => `<option value="${k}" ${b.andamento === k ? "selected" : ""}>${AND[k]}</option>`).join("")}</select>`;
     return `<div class="dem ${b.atrasado ? "late" : ""} ${b.andamento === "concluido" ? "done" : ""}"><div><b><a href="/meus-briefings#/${b.id}">${esc(b.titulo || "(sem título)")}</a></b>
       <div class="m"><span class="mono">${esc(b.protocolo)}</span> · ${esc(b.tipoNome)} · ${esc(b.cliente || "")} · prazo ${esc(br(d.prazo))}${late(b)}</div></div>
-      <div class="side">${badge(AND[b.andamento] || b.andamento, CLS[b.andamento])}${sel}</div></div>`;
+      <div class="lado">${badge(AND[b.andamento] || b.andamento, CLS[b.andamento])}${sel}</div></div>`;
   }
 
   function demEnviada(b) {
@@ -123,13 +123,13 @@
     const and = b.estado === "aprovado" && b.andamento ? ` · ${AND[b.andamento] || b.andamento}` : "";
     return `<div class="dem ${b.atrasado ? "late" : ""}"><div><b><a href="${href}">${esc(b.titulo || "(sem título)")}</a></b>
       <div class="m"><span class="mono">${esc(b.protocolo)}</span> · ${esc(b.tipoNome)} · ${esc(brTime(b.enviadoEm || b.atualizadoEm))}${and}${late(b)}</div></div>
-      <div class="side">${badge(l, c)}</div></div>`;
+      <div class="lado">${badge(l, c)}</div></div>`;
   }
 
   function demPedido(p) {
     return `<div class="dem" data-pedido="${esc(p.id)}"><div><b><a href="/pedidos#/pedido/${esc(p.id)}">${esc(p.title)}</a></b>
       <div class="m"><span class="mono">${esc(p.identifier || "")}</span> · ${esc(brTime(p.createdAt))}</div></div>
-      <div class="side"><span class="badge gray st">Carregando…</span></div></div>`;
+      <div class="lado"><span class="badge gray st">Carregando…</span></div></div>`;
   }
 
   async function vLobby(me) {
