@@ -99,6 +99,7 @@ Como funciona lá:
 - **URL pública.** Se `PORTAL_PUBLIC_URL` não estiver no `.env`, o script usa a URL estável do Cloud Run, `https://indico-hub-<número do projeto>.<região>.run.app`, já no primeiro deploy. Só essa URL passa na checagem de Origin (o Cloud Run também responde numa URL `*-xx.a.run.app`, mas nela o login dá "Origem não permitida"). Para um domínio próprio (ex.: `hub.indico.net.br`), mapeie o domínio no Cloud Run e rode de novo com `--url https://hub.indico.net.br`.
 - **`TRUST_PROXY=true`** é definido pelo script: o Cloud Run acrescenta o IP real ao fim de `X-Forwarded-For`.
 - **Atualizar:** rode o mesmo comando de novo. Para trocar uma chave, mude no `.env` e rode de novo (vira uma nova versão do segredo).
+- **Segredo que já existe no projeto:** escreva `VARIAVEL=secret:<nome-do-segredo>` no `.env` (ex.: `PAPERCLIP_PORTAL_API_KEY=secret:portal-paperclip-api-key`). O script liga a variável a esse segredo e dá acesso à conta de serviço; o valor nunca passa pela sua máquina.
 - **Logs:** `gcloud run services logs read indico-hub --region southamerica-east1`. O link do convite do admin aparece lá enquanto o disparador não estiver configurado.
 - **Hoje** o Hub roda no projeto `stg-jsl-reverso` (o único com faturamento disponível em 18/12/2026). O projeto `indico-hub-prod` já existe na organização indico.net.br; quando ele tiver faturamento, rode o script com `--projeto indico-hub-prod` e copie o bucket de dados.
 

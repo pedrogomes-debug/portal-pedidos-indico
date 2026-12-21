@@ -10,6 +10,8 @@
  *  2. Cria o bucket dos dados, se não existir. Ele é montado em /dados e vira o DATA_DIR
  *     (usuarios, briefings, pedidos, anexos e outbox): o Hub guarda tudo em arquivos.
  *  3. Lê o .env: chaves e senhas vão para o Secret Manager; o resto vira variável de ambiente.
+ *     Um valor no formato "secret:<nome>" (ex.: PAPERCLIP_PORTAL_API_KEY=secret:portal-paperclip-api-key)
+ *     liga a variável a um segredo que JÁ existe no projeto, sem o valor passar pela sua máquina.
  *  4. Dá à conta de serviço do Cloud Run acesso ao bucket e aos segredos.
  *  5. `gcloud run deploy --source .` (o Cloud Build monta a imagem; não precisa de Docker local),
  *     com 1 instância fixa: o armazenamento em arquivo não aceita duas instâncias escrevendo.
@@ -63,7 +65,14 @@ const variaveis = { NODE_ENV: "production", DATA_DIR: "/dados", TRUST_PROXY: "tr
 const secretsFlag = [];
 for (const [chave, valor] of Object.entries(env)) {
   if (IGNORADAS.has(chave) || valor === "") continue;
-  if (SEGREDOS.has(chave)) {
+  const existente = valor.match(/^secret:([A-Za-z0-9_-]+)$/);
+  if (existente) {
+    const nome = existente[1];
+    if (!simular && gcloud(["secrets", "describe", nome, "--project", projeto], { capturar: true, podeFalhar: true }) === null) falhar(`O segredo ${nome} (em ${chave}) não existe no projeto ${projeto}.`);
+    gcloud(["secrets", "add-iam-policy-binding", nome, `--member=serviceAccount:${contaServico}`, "--role=roles/secretmanager.secretAccessor", "--project", projeto], { capturar: true });
+    secretsFlag.push(`${chave}=${nome}:latest`);
+    console.log(`${chave} ligada ao segredo existente ${nome}.`);
+  } else if (SEGREDOS.has(chave)) {
     const nome = `${servico}-${chave.toLowerCase().replace(/_/g, "-")}`;
     gravarSegredo(nome, valor);
     gcloud(["secrets", "add-iam-policy-binding", nome, `--member=serviceAccount:${contaServico}`, "--role=roles/secretmanager.secretAccessor", "--project", projeto], { capturar: true });
