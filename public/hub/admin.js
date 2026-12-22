@@ -32,7 +32,26 @@
       const vencido = u.convite.expiraEm && new Date(u.convite.expiraEm) < new Date();
       return `<span class="badge ${vencido ? "critical" : "warning"}">${ic("clock", 1)}${vencido ? "Convite vencido" : "Convite enviado"}</span><div class="small mute">${esc(brTime(u.convite.enviadoEm))}</div>`;
     }
+    if (u.convite && u.convite.linkGeradoEm) {
+      const vencido = u.convite.expiraEm && new Date(u.convite.expiraEm) < new Date();
+      return `<span class="badge ${vencido ? "critical" : "warning"}">${ic("clock", 1)}${vencido ? "Link vencido" : "Link de convite gerado"}</span><div class="small mute">${esc(brTime(u.convite.linkGeradoEm))}</div>`;
+    }
     return '<span class="badge warning">Sem convite</span>';
+  }
+
+  // Caixa com o link gerado (aparece uma vez, logo abaixo da linha da pessoa).
+  function caixaLink(tr, r) {
+    tr.parentNode.querySelectorAll("tr.linkrow").forEach((x) => x.remove());
+    const row = document.createElement("tr"); row.className = "linkrow";
+    const horas = Math.max(1, Math.round((new Date(r.expiraEm) - Date.now()) / 36e5));
+    const validade = horas >= 48 ? `${Math.round(horas / 24)} dias` : `${horas} hora${horas > 1 ? "s" : ""}`;
+    row.innerHTML = `<td colspan="6"><div class="linkbox"><b>${r.tipo === "convite" ? "Link de convite" : "Link para redefinir a senha"} de ${esc(r.usuario.nome)}</b>
+      <div class="small mute">Vale ${validade}, serve uma vez só e não será mostrado de novo. Qualquer link anterior enviado por e-mail deixou de valer. Mande por um canal em que você tenha certeza de que é a própria pessoa.</div>
+      <div class="linkline"><input readonly value="${esc(r.link)}" aria-label="Link"><button class="btn go" type="button">Copiar</button><button class="btn" type="button" data-close>Fechar</button></div></div></td>`;
+    const inp = row.querySelector("input"); const cp = row.querySelector(".go");
+    cp.onclick = async () => { try { await navigator.clipboard.writeText(r.link); toast("Link copiado."); } catch { inp.select(); toast("Selecione e copie o link.", 1); } };
+    row.querySelector("[data-close]").onclick = () => row.remove();
+    tr.after(row); inp.focus(); inp.select();
   }
 
   function row(u) {
@@ -45,6 +64,7 @@
       <td>${situacao(u)}</td>
       <td><div class="acts"><button class="btn go" data-save="${u.id}" disabled>Salvar</button>
         ${!u.senhaDefinida && u.ativo ? `<button class="btn" data-invite="${u.id}">${u.convite && u.convite.enviadoEm ? "Reenviar convite" : "Enviar convite"}</button>` : ""}
+        ${u.ativo ? `<button class="btn" data-link="${u.id}" title="Gera o link e mostra aqui, para você passar à pessoa quando o e-mail não chega">${u.senhaDefinida ? "Gerar link de redefinição" : "Gerar link de convite"}</button>` : ""}
         ${self ? "" : `<button class="btn" data-toggle="${u.id}">${u.ativo ? "Desativar" : "Reativar"}</button>`}</div></td></tr>`;
   }
 
@@ -93,6 +113,13 @@
         inv.disabled = true;
         try { const r = await api("POST", `/api/admin/usuarios/${id}/convite`); toast(r.enviado ? `Convite enviado para ${r.email}.` : `Convite não enviado: ${(r.convite && r.convite.erro) || "falha no envio"}.`, !r.enviado); await reload(); }
         catch (e) { toast(e.message, 1); inv.disabled = false; }
+      };
+      const lnk = tr.querySelector("[data-link]");
+      if (lnk) lnk.onclick = async () => {
+        lnk.disabled = true;
+        try { const r = await api("POST", `/api/admin/usuarios/${id}/link`); caixaLink(tr, r); }
+        catch (e) { toast(e.message, 1); }
+        finally { lnk.disabled = false; }
       };
       const tog = tr.querySelector("[data-toggle]");
       if (tog) tog.onclick = async () => {

@@ -95,6 +95,37 @@ describe("convites pelo disparador Indico", () => {
     assert.equal((await adm.request("POST", `/api/admin/usuarios/${novo.body.id}/convite`)).status, 409);
   });
 
+  test("o admin gera o link de convite ou de redefinição e o recebe uma vez só", async () => {
+    const adm = await portal.entrar("pedro@indico.net.br");
+    const antes = mailsTo("carla@indico.net.br").length;
+    // Carla já criou a senha (teste anterior): o link é de redefinição e vale 1 hora.
+    const carlaId = (await adm.request("GET", "/api/admin/usuarios")).body.items.find((u) => u.email === "carla@indico.net.br").id;
+    const r1 = await adm.request("POST", `/api/admin/usuarios/${carlaId}/link`);
+    assert.equal(r1.status, 200, r1.text);
+    assert.equal(r1.body.tipo, "redefinir");
+    assert.match(r1.body.link, /\/redefinir\?t=[A-Za-z0-9_-]{20,}$/);
+    assert.ok(new Date(r1.body.expiraEm) - Date.now() < 2 * 3600e3, "redefinição vale 1 hora");
+    assert.equal(r1.body.usuario.linkRedefinicao.por, "Pedro Gomes");
+    assert.equal(mailsTo("carla@indico.net.br").length, antes, "nenhum e-mail sai");
+    const t1 = link(r1.body.link, "redefinir");
+    const use = await adm.request("POST", "/api/auth/redefinir", { json: { t: t1, senha: "Carla-nova-2026" } });
+    assert.equal(use.status, 200, use.text);
+    assert.equal((await adm.request("POST", "/api/auth/redefinir", { json: { t: t1, senha: "Carla-outra-2026" } })).status, 410, "uso único");
+    // Pessoa nova sem senha: o link é de convite e invalida o do e-mail.
+    const novo = await adm.request("POST", "/api/admin/usuarios", { json: { nome: "Patrick Teste", email: "patrick@indico.net.br" } });
+    assert.equal(novo.status, 201);
+    const tMail = link(mailsTo("patrick@indico.net.br")[0].body.html, "convite");
+    const r2 = await adm.request("POST", `/api/admin/usuarios/${novo.body.id}/link`);
+    assert.equal(r2.status, 200, r2.text);
+    assert.equal(r2.body.tipo, "convite");
+    assert.ok(r2.body.usuario.convite.linkGeradoEm);
+    assert.equal((await adm.request("GET", `/api/auth/convite?t=${tMail}`)).status, 410, "o link do e-mail anterior deixa de valer");
+    assert.equal((await adm.request("GET", `/api/auth/convite?t=${link(r2.body.link, "convite")}`)).status, 200);
+    // quem não é admin não gera link
+    const carla = await portal.entrar("carla@indico.net.br", "Carla-nova-2026");
+    assert.equal((await carla.request("POST", `/api/admin/usuarios/${novo.body.id}/link`)).status, 403);
+  });
+
   test("falha do disparador fica registrada e o admin reenvia", async () => {
     const adm = await portal.entrar("pedro@indico.net.br");
     await fetch(`http://localhost:${disp.port}/__fail`, { method: "POST", body: JSON.stringify({ times: 1 }) });
