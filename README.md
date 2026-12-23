@@ -75,6 +75,7 @@ Todas no `.env` (veja `.env.example`):
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | vazio / `465` | SMTP, usado só sem disparador |
 | `MAIL_NOTIFY_AUTHOR` | vazio | `true` avisa também o autor quando o briefing é aprovado ou reprovado (o e-mail de **ajustes** sai sempre) |
 | `PAPERCLIP_URL`, `PAPERCLIP_PORTAL_API_KEY`, `PAPERCLIP_COMPANY_ID`, `YODA_AGENT_ID` | `http://localhost:3100` / vazio | Paperclip; use a chave de um agente que **não** seja o Yoda (ex.: "Portal de Pedidos"), senão as respostas das pessoas aparecem como se fossem dele |
+| `PAPERCLIP_BOARD_API_KEY` | vazio | chave de board (de pessoa) do Paperclip, usada nos comentários e nas respostas aos cards do Yoda, que o Paperclip não aceita de chave de agente sem uma "run" ativa. Crie com `POST /api/board-api-keys` (`{name, companyId, expiresAt}`) logado no Paperclip |
 | `PAPERCLIP_PROJECT_ID` / `PAPERCLIP_BRIEFING_PROJECT_ID` | vazio | projetos onde caem os pedidos ao Yoda e as tarefas dos briefings |
 | `BRIEFING_SYNC_INTERVAL_MS` | `300000` | intervalo da consulta ao Paperclip para o andamento dos briefings do Yoda |
 | `BRIEFING_WRITE_LIMIT` | `120` | gravações (criar/editar briefings) por IP |

@@ -19,6 +19,10 @@ const config = {
   port: Number(process.env.PORT || 3200),
   paperclipUrl: (process.env.PAPERCLIP_URL || "http://localhost:3100").replace(/\/+$/, "").replace(/\/api$/, ""),
   apiKey: process.env.PAPERCLIP_PORTAL_API_KEY || "",
+  // Chave de board (de pessoa) do Paperclip. O Paperclip exige que escritas feitas com chave de AGENTE venham de
+  // uma "run" ativa do agente, e o Hub não roda como agente: sem esta chave, comentários e respostas às perguntas
+  // do Yoda voltam 403/422. Com ela, essas escritas saem em nome do board; criar tarefas segue com a chave do agente.
+  boardApiKey: process.env.PAPERCLIP_BOARD_API_KEY || "",
   companyId: process.env.PAPERCLIP_COMPANY_ID || "",
   yodaAgentId: process.env.YODA_AGENT_ID || "",
   projectId: process.env.PAPERCLIP_PROJECT_ID || "",
@@ -118,6 +122,13 @@ function safeEqual(a, b) {
 
 // ---------- Paperclip client ----------
 
+// Escritas em nome de uma pessoa (comentários e respostas/decisões nos cards de uma tarefa) usam a chave de board
+// quando ela existe; o resto (criar tarefa, anexos, leituras) usa a chave do agente Portal de Pedidos.
+const ESCRITA_DE_PESSOA = /^\/issues\/[0-9a-f-]{36}\/(comments|interactions\/[0-9a-f-]{36}\/(respond|accept|reject))$/i;
+function chavePara(method, apiPath) {
+  return config.boardApiKey && method !== "GET" && ESCRITA_DE_PESSOA.test(apiPath) ? config.boardApiKey : config.apiKey;
+}
+
 async function paperclip(method, apiPath, body) {
   if (!paperclipConfigurado) throw new HttpError(503, "O Paperclip ainda não está configurado neste Hub. Avise a administração.");
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
@@ -127,7 +138,7 @@ async function paperclip(method, apiPath, body) {
       method,
       signal: AbortSignal.timeout(20000),
       headers: {
-        Authorization: `Bearer ${config.apiKey}`,
+        Authorization: `Bearer ${chavePara(method, apiPath)}`,
         ...(body && !isForm ? { "Content-Type": "application/json" } : {}),
       },
       body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
@@ -141,7 +152,12 @@ async function paperclip(method, apiPath, body) {
   if (!res.ok) {
     console.error(`Paperclip ${method} ${apiPath} -> ${res.status}: ${text.slice(0, 500)}`);
     // 401/403: a chave do Hub foi recusada. Isso não se resolve tentando de novo, e a tela precisa dizer isso.
-    if (res.status === 401 || res.status === 403) throw new HttpError(502, "O Paperclip recusou a chave deste Hub. A administração precisa gerar uma chave nova para o agente Portal de Pedidos e atualizá-la no servidor.");
+    if (res.status === 401) throw new HttpError(502, "O Paperclip recusou a chave deste Hub. A administração precisa gerar uma chave nova e atualizá-la no servidor.");
+    if (res.status === 403 || res.status === 422) {
+      let code = ""; try { code = JSON.parse(text).code || ""; } catch { /* corpo sem JSON */ }
+      if (/run/i.test(code) || /run/i.test(text)) throw new HttpError(502, "O Paperclip só aceita esta ação em nome de uma pessoa. A administração precisa configurar a chave de board do Paperclip no servidor (PAPERCLIP_BOARD_API_KEY).");
+      if (res.status === 403) throw new HttpError(502, "O Paperclip não permitiu esta ação para a chave deste Hub.");
+    }
     throw new HttpError(502, "O Paperclip não respondeu como esperado. Tente novamente em instantes.");
   }
   if (!text) return null;
